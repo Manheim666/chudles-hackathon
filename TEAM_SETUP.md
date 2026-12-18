@@ -28,7 +28,7 @@ Pick GitHub.com, HTTPS, and log in with the browser. Claude uses `gh` to read is
 
 ## 3. Accept the Notion invite
 
-Open the Notion invite to the HQ page "The Chudles: Hackathon HQ" (link in the team chat) and accept it. You need a Notion account. Once you are in, you can see the Activity log, Questions, Decisions, the API contract page and the Team log.
+Open the Notion invite to the workspace "The Chudles" and accept it. The HQ page "The Chudles: Hackathon HQ" is inside. You need a Notion account. Once you are in, you can see the Activity log, Questions, Decisions, the API contract page and the Team log.
 
 ## 4. Start Claude and connect Notion
 
@@ -41,7 +41,15 @@ Run it from the repo folder. Claude Code asks once:
 - to trust the project hooks in `.claude/settings.json`: accept. This is how new GitHub activity reaches Claude before each prompt.
 - to use the project MCP server `notion` from `.mcp.json`: approve it.
 
-Then type `/mcp` inside Claude, pick `notion`, and log in to Notion in the browser. You do this once.
+Then type `/mcp` inside Claude, pick `notion`, and log in to Notion in the browser. Pick the workspace "The Chudles". You do this once.
+
+Last, connect the team helper that lets your Claude log notes and questions to Notion. Asif Habilov sends you one line in a private message (never paste it in the repo or the group chat):
+
+```bash
+python3 tools/team/team.py setup --token <token> --activity <id> --questions <id>
+```
+
+It saves the token in `.team-notion.json`, which git ignores. It should print "Notion connected" and your role.
 
 ## 5. Check that it works
 
@@ -51,7 +59,7 @@ python3 tools/team/updates.py --all
 
 This prints the last 30 events on GitHub (pushes, PRs, issues, comments). If it prints an error about `gh`, go back to step 2.
 
-Then ask Claude: "list open questions for me in Notion". It should read the Questions database and show rows addressed to your role, or say there are none.
+Then run `python3 tools/team/team.py inbox` and ask Claude: "list open questions for me in Notion". It should read the Questions database and show rows addressed to your role, or say there are none.
 
 ## Windows notes
 

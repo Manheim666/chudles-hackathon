@@ -1,7 +1,7 @@
 ---
 description: Send a question to the right teammate as a row in the Notion Questions database, after showing the exact row.
 argument-hint: "[question]"
-allowed-tools: "Bash(git branch *) Bash(gh issue view *) Bash(gh issue list *)"
+allowed-tools: "Bash(git branch *) Bash(gh issue view *) Bash(gh issue list *) Bash(python3 tools/team/team.py inbox) Bash(python tools/team/team.py inbox)"
 ---
 
 I want to ask the team this: $ARGUMENTS
@@ -22,6 +22,6 @@ I want to ask the team this: $ARGUMENTS
 4. Rewrite the question as one or two short lines a teammate can answer without context: name the file, route or field, and say what I need. No greetings.
 5. If the question is about a GitHub issue, find its link with `gh issue view`.
 6. Show me the exact row: Question, From (my role), To, Kind, Status `Open`, GitHub issue (link or empty). Wait for my yes.
-7. After my yes, find the HQ page in Notion (search "Chudles: Hackathon HQ"), open its Questions database, and add the row through the Notion MCP server.
-8. If the Notion MCP server is not connected or fails, say so and offer a fallback: a comment on the related GitHub issue that mentions the owner's login (`asif-habilov`: `@Manheim666`, `ayhan`: `@AyhanAghayev`, `yunis`: `@YunisSadig`, `asif-hajizada`: `@hajizadaa`). Show me the exact `gh issue comment <n> --body "..."` command and run it only after my yes.
+7. After my yes, add the row with `python3 tools/team/team.py ask --to <role> --kind "<kind>" [--issue <link>] "<question>"` (Windows: `python`). If `team.py` says Notion is not set up, add the row through the Notion MCP server instead (search Notion for "Chudles: Hackathon HQ", Questions database).
+8. If both fail, say so and offer a fallback: a comment on the related GitHub issue that mentions the owner's login (`asif-habilov`: `@Manheim666`, `ayhan`: `@AyhanAghayev`, `yunis`: `@YunisSadig`, `asif-hajizada`: `@hajizadaa`). Show me the exact `gh issue comment <n> --body "..."` command and run it only after my yes.
 9. After sending, do not poll. The answer will show up in Notion or in the updates at the top of a later prompt.
