@@ -9,9 +9,11 @@ Your role is the name of your personal branch. Run `git branch --show-current` t
 | Role | GitHub login | Area | Owns paths |
 |---|---|---|---|
 | `asif-habilov` | `Manheim666` | Lead, scope, AI/ML, data, evaluation, final merge | `ml/`, `data/` |
-| `ayhan` | `AyhanAghayev` | Backend: API, database, document statuses, deadlines, notifications | `api/` |
-| `yunis` | `YunisSadig` | Frontend and integration: React app, Docker, CI | `frontend/`, `docker-compose.yml`, `.github/workflows/` |
+| `ayhan` | `AyhanAghayev` | Backend: API, database, document statuses, deadlines, notifications; backend half of Docker, integration checks and demo data | `api/` |
+| `yunis` | `YunisSadig` | Frontend and integration: React app, frontend half of Docker, CI, demo tag | `frontend/`, `.github/workflows/` |
 | `asif-hajizada` | `hajizadaa` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/az.json`, `frontend/src/theme.ts` |
+
+`docker-compose.yml` is shared by `ayhan` (API and database services) and `yunis` (frontend service). Infrastructure issues labelled with both say in a comment who does which half.
 
 `az.json` and `theme.ts` belong to `asif-hajizada`. Others ask her through a Notion Questions row before editing them.
 
