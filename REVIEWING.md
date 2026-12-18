@@ -9,10 +9,10 @@ gh pr list
 gh pr view 12 --web
 gh pr checks 12
 gh pr review 12 --approve
-gh pr merge 12 --squash --delete-branch
+gh pr merge 12 --merge
 ```
 
-Squash keeps one commit per task on `main`.
+Use a merge commit, not squash: the member keeps working on the same branch, and a squash would make their next PR show old commits again. Before merging, run `tools/lead/integrate.sh` in `~/Desktop/Chudles/integration` and merge only branches it marks as merged.
 
 ## Ask for changes
 
@@ -30,7 +30,7 @@ Contributors' PRs allow edits by maintainers by default, so the lead can push to
 gh pr checkout 12
 git commit -am "fix(api): use change_status"
 git push
-gh pr merge 12 --squash --delete-branch
+gh pr merge 12 --merge
 ```
 
 ## Take only part of a PR
@@ -66,13 +66,15 @@ git cherry-pick <sha1> <sha2>
 
 ## Conflicts between two PRs
 
-Merge the one other work depends on first (usually backend contract before frontend). Then ask the second author to rebase:
+Merge the one other work depends on first (usually backend contract before frontend). Then ask the second author to bring `main` into their branch and fix the conflict there:
 
 ```bash
-git switch yunis/review-page
-git fetch origin && git rebase origin/main
-git push --force-with-lease
+git switch yunis
+git pull origin main
+git push
 ```
+
+`integrate.sh` names the conflicting files, so you can tell them which ones.
 
 ## Checklist per PR
 

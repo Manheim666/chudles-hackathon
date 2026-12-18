@@ -1,6 +1,6 @@
 # Team protocol for Claude sessions
 
-Four people work in this repo, three of them through their own Claude Code session. You are one of those sessions. The others cannot see your context; the team bus is how you reach them.
+Four people work in this repo, each through their own Claude Code session. You are one of those sessions. The project: AI routing of incoming documents to the right department (OCR, classification with confidence, field extraction, human review queue, document tracking). A chatbot over official regulations is optional and comes only after everything else works. The others cannot see your context; the team bus is how you reach them.
 
 ## Who is who
 
@@ -9,9 +9,9 @@ Your role is in `.chudles-bus.json` (`role`). Run `python3 tools/bus/bus.py stat
 | Role | Area | Owns paths |
 |---|---|---|
 | `asif-habilov` | Lead, scope, AI/ML, data, evaluation, final merge | `ml/`, `data/`, `corpus/` |
-| `ayhan` | Backend: API, database, statuses, SLA, notifications | `api/` |
+| `ayhan` | Backend: API, database, document statuses, deadlines, notifications | `api/` |
 | `yunis` | Frontend and integration: React app, Docker, CI | `frontend/`, `docker-compose.yml`, `.github/workflows/` |
-| `asif-hajizada` | Design, demo path, slides (works from the browser board, no Claude session) | `design/` |
+| `asif-hajizada` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/` |
 
 Shared files (`docs/api-contract.md`, schemas, status codes, label codes) belong to nobody alone. Lock them before editing and announce the change.
 
@@ -23,14 +23,27 @@ New messages and your open tasks arrive at the top of each prompt as `TEAM BUS`.
 python3 tools/bus/bus.py tasks                        # board
 python3 tools/bus/bus.py claim 7                      # before starting task 7
 python3 tools/bus/bus.py lock api/app/schemas.py adding deadline
-python3 tools/bus/bus.py post "schemas: Request.deadline added, ISO date" --kind contract
-python3 tools/bus/bus.py post "need GET /requests?status=" --to ayhan --kind ask
+python3 tools/bus/bus.py post "schemas: Document.deadline added, ISO date" --kind contract
+python3 tools/bus/bus.py post "need GET /documents?status=" --to ayhan --kind ask
 python3 tools/bus/bus.py done 7 "PR #12"
 python3 tools/bus/bus.py unlock api/app/schemas.py
 python3 tools/bus/bus.py add "Review queue empty state" --owner yunis --depends "#7"
 ```
 
 On Windows use `python` instead of `python3`.
+
+## Ask before you decide
+
+Your person decides; you prepare the choice. Whenever a task has more than one reasonable way to do it (library, approach, data format, file layout, UI pattern, scope, naming, anything another role will see), stop and ask before writing code:
+
+- Use the AskUserQuestion tool with 2 to 4 options. Put your recommendation first and mark it "(Recommended)".
+- For each option say in plain words what it means, what is good, what is bad, and how long it takes.
+- Explain any technical term in a few words. Your person may not know it.
+- If the choice touches another role (API shape, labels, statuses, shared files), say so in the question, and after the answer post it on the bus with `--kind contract`.
+- Ask again before anything hard to undo: deleting files, changing a migration, force-pushing, editing a locked or shared file, changing dependencies.
+- Only skip asking for one obvious way to do it, or when your person told you to decide alone for this task.
+
+Before you start a task, also confirm in one short question what "done" means for it, unless the task already says so.
 
 ## Rules
 
@@ -43,11 +56,12 @@ On Windows use `python` instead of `python3`.
 
 ## Git
 
-- Work on a branch named `<role>/<task>` (for example `ayhan/request-assign`), cut from an up-to-date `main`. Never push to `main`; it is protected.
-- Open a PR into `main` with the template filled in and the bus task number in the title (`#7 add assign endpoint`). The lead reviews and merges.
-- Small PRs, merged within a few hours. Rebase on `main` if yours is older than an evening.
+- Work on your own branch, named like your role (`ayhan`, `yunis`, `asif-hajizada`, `asif-habilov`). Never push to `main`; it is protected.
+- Commit often, push often. When a piece works, open a PR from your branch into `main` with the template filled in and the issue or bus task number in the title (`#7 add assign endpoint`). The lead tests it together with everyone else's branch in the integration folder, then merges with a merge commit.
+- After a merge, run `git pull origin main` on your branch so you build on the latest code.
+- Small PRs, several a day. A PR that sits for hours will conflict.
 - Conventional Commits with the folder as scope: `feat(api): add assign endpoint`.
-- No secrets, `.env`, model files, uploads or `node_modules` in commits.
+- No secrets, `.env`, model files, uploads or `node_modules` in commits. Never copy Claude login files, API keys or the bus token into the repo; `.gitignore` blocks the usual names, but check `git status` before committing.
 
 ## Code
 
