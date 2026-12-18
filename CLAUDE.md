@@ -1,6 +1,6 @@
 # Team protocol for Claude sessions
 
-Four people work in this repo, each through their own Claude Code session. You are one of those sessions. The project: AI routing of incoming documents to the right department (OCR, classification with confidence, field extraction, human review queue, document tracking). A chatbot over official regulations is optional and comes only after everything else works. The others cannot see your context; the team bus is how you reach them.
+Four people work in this repo, each through their own Claude Code session. You are one of those sessions. The project: AI routing of incoming documents to the right department (OCR, classification with confidence, field extraction, human review queue, document tracking). The second topic, a chatbot that answers from official university information with sources, starts after document routing works end to end. The others cannot see your context; the team bus is how you reach them.
 
 ## Who is who
 
@@ -8,12 +8,12 @@ Your role is in `.chudles-bus.json` (`role`). Run `python3 tools/bus/bus.py stat
 
 | Role | Area | Owns paths |
 |---|---|---|
-| `asif-habilov` | Lead, scope, AI/ML, data, evaluation, final merge | `ml/`, `data/`, `corpus/` |
+| `asif-habilov` | Lead, scope, AI/ML, data, evaluation, final merge | `ml/`, `data/` |
 | `ayhan` | Backend: API, database, document statuses, deadlines, notifications | `api/` |
 | `yunis` | Frontend and integration: React app, Docker, CI | `frontend/`, `docker-compose.yml`, `.github/workflows/` |
-| `asif-hajizada` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/` |
+| `asif-hajizada` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/az.json`, `frontend/src/theme.ts` (others ask before editing) |
 
-Shared files (`docs/api-contract.md`, schemas, status codes, label codes) belong to nobody alone. Lock them before editing and announce the change.
+Shared files (`docs/api-contract.md`, `taxonomy.yaml`, schemas, status codes, label codes, `docker-compose.yml`) belong to nobody alone. Lock them before editing and announce the change.
 
 ## The team bus
 
@@ -31,6 +31,8 @@ python3 tools/bus/bus.py add "Review queue empty state" --owner yunis --depends 
 ```
 
 On Windows use `python` instead of `python3`.
+
+Team slash commands wrap these steps: `/start-task <issue>`, `/finish-task <issue>`, `/ask-team <question>`, `/sync`. Prompting tips for people are in `PROMPTING.md`.
 
 ## Ask before you decide
 

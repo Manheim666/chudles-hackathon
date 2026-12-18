@@ -8,10 +8,12 @@
 ```bash
 git clone https://github.com/Manheim666/chudles-hackathon.git
 cd chudles-hackathon
-git switch ayhan          # your own branch: asif-habilov, asif-hajizada, ayhan or yunis
+git switch YOUR_BRANCH    # ayhan, yunis or asif-hajizada
 ```
 
 You work on this branch all event. Push often; open a pull request from it into `main` when a piece works. After the lead merges, run `git pull origin main`. Your Claude login stays on your laptop: never copy anything from `~/.claude` into the repo.
+
+The lead does not clone: their folders are already set up in `~/Desktop/Chudles/`, and they work in `asif-habilov/`.
 
 ## 2. Everyone: Tailscale
 
@@ -26,12 +28,13 @@ If Tailscale is down tomorrow, use the lead's LAN address instead (`ip addr` / `
 ## 3. Lead only: start the bus
 
 ```bash
+cd ~/Desktop/Chudles/asif-habilov
 export CHUDLES_BUS_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(18))')"
 echo "$CHUDLES_BUS_TOKEN"
 python3 tools/bus/server.py
 ```
 
-Send the token to the team in a private chat, never in the repo or a group other teams can read. The server listens on port 8765 and keeps data in `~/.chudles-bus.sqlite3`, so a restart loses nothing. Find the address with `tailscale ip -4`.
+Send the token to the team in a private chat, never in the repo or a group other teams can read. The server listens on port 8765 and keeps data in `~/.chudles-bus.sqlite3`, so a restart loses nothing. Restart it after merging changes under `tools/bus/`. Find the address with `tailscale ip -4`.
 
 ## 4. Everyone: connect your Claude session
 
@@ -40,7 +43,7 @@ python3 tools/bus/bus.py setup --url http://LEAD_TAILSCALE_IP:8765 --token TOKEN
 python3 tools/bus/bus.py post "connected"
 ```
 
-Windows: use `python` instead of `python3`; setup also records your Python path for the hooks.
+Windows: use `python` (not `py`) instead of `python3`, and run multi-command lines in Git Bash; setup also records your Python path for the hooks.
 
 Then start `claude` in the repo folder. Claude Code asks once to trust the project hooks in `.claude/settings.json`; accept. From then on each prompt starts with any new bus messages, and edits to files a teammate locked are blocked.
 
