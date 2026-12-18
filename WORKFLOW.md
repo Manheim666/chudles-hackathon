@@ -1,6 +1,6 @@
 # How we work in this repo
 
-This repo is our team's entry for the BSU hackathon: a system that routes incoming university letters to the right department, with a chatbot that answers from official sources. This page covers only how we work: git, folders, the team bus, pull requests, integration, Claude Code habits and credentials.
+This repo is our team's entry for the BSU hackathon: a system that routes incoming university letters to the right department, and, once that works, a chatbot that answers from official sources. This page covers only how we work: git, folders, the team bus, pull requests, integration, Claude Code habits and credentials.
 
 ## People and branches
 
@@ -9,9 +9,9 @@ This repo is our team's entry for the BSU hackathon: a system that routes incomi
 | `asif-habilov` | Team lead (AI/ML, data, merges) | `ml/`, `data/` |
 | `ayhan` | Backend | `api/` |
 | `yunis` | Frontend and integration | `frontend/`, `docker-compose.yml`, `.github/workflows/` |
-| `asif-hajizada` | Design, demo, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` |
+| `asif-hajizada` | Design, demo, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` (others ask before editing) |
 
-Shared files belong to nobody alone: `docs/api-contract.md`, `taxonomy.yaml`, `docker-compose.yml`, `az.json`, `theme.ts`. Lock them on the bus before editing.
+Shared files belong to nobody alone: `docs/api-contract.md`, `taxonomy.yaml`, `docker-compose.yml`. Lock them on the bus before editing.
 
 ## Git flow
 
@@ -55,7 +55,7 @@ Rules:
 
 - Fill in the PR template. Put the bus task number in the title, for example `#7 upload route`.
 - A PR that changes a shared interface (routes, data shapes, status codes, label codes, env variables) also needs a `--kind contract` post on the bus and a review from the other side.
-- The lead may merge the whole PR, ask for changes, or take only some files into a separate PR. If only part was taken, remove the rest from your branch before your next PR: `git checkout origin/main -- <path>`, then commit.
+- The lead may merge the whole PR, ask for changes, or take only some files into a separate PR. If only part was taken, remove the rest from your branch before your next PR: `git checkout origin/main -- <path>` for files that exist on `main`, `git rm <path>` for files you added, then commit.
 - You must be able to explain every line you submit. The lead may ask "why this line?".
 
 ## Integration on the lead's laptop

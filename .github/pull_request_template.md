@@ -4,13 +4,12 @@
 
 ## How to check it
 
-- [ ] `make up` and the steps to see the change:
+- [ ] Steps to see the change (`make up` once the skeleton has a Makefile):
 
 ## Checklist
 
-- [ ] CI passes
+- [ ] CI passes (once `.github/workflows/` exists)
 - [ ] Tests added or updated for new rules
-- [ ] UI text is in `az.json`
+- [ ] UI text is Azerbaijani and lives in `frontend/src/locales/az.json`
 - [ ] Contract change? Reviewer from the other side added, `docs/api-contract.md` updated
-- [ ] README Status table updated if a stub became real
 - [ ] No secrets, `.env`, models or uploads committed

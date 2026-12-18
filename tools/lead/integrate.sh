@@ -15,11 +15,11 @@ done
 
 ROOT=$(git rev-parse --show-toplevel) || exit 1
 cd "$ROOT"
-if [ "$(git branch --show-current)" != "integration" ] && ! git show-ref -q refs/heads/integration; then
-  echo "Run this from the integration folder."; exit 1
+if [ "$(git branch --show-current)" != "integration" ]; then
+  echo "Run this from the integration folder (~/Desktop/Chudles/integration)."; exit 1
 fi
 if ! git diff --quiet HEAD; then
-  echo "integration has uncommitted changes to tracked files. Commit or stash them first."; exit 1
+  echo "integration has uncommitted changes to tracked files. Commit them elsewhere or run git restore . first."; exit 1
 fi
 
 git fetch --prune -q origin || { echo "git fetch failed"; exit 1; }
