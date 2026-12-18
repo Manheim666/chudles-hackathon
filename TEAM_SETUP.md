@@ -11,6 +11,8 @@ cd chudles-hackathon
 git switch ayhan          # your own branch: asif-habilov, asif-hajizada, ayhan or yunis
 ```
 
+You work on this branch all event. Push often; open a pull request from it into `main` when a piece works. After the lead merges, run `git pull origin main`. Your Claude login stays on your laptop: never copy anything from `~/.claude` into the repo.
+
 ## 2. Everyone: Tailscale
 
 The team bus runs on the lead's laptop. Tailscale puts the four laptops on one private network, so it works tonight from different homes and tomorrow even if the venue Wi-Fi blocks laptop-to-laptop traffic.
@@ -31,7 +33,7 @@ python3 tools/bus/server.py
 
 Send the token to the team in a private chat, never in the repo or a group other teams can read. The server listens on port 8765 and keeps data in `~/.chudles-bus.sqlite3`, so a restart loses nothing. Find the address with `tailscale ip -4`.
 
-## 4. Claude Pro users: connect your session
+## 4. Everyone: connect your Claude session
 
 ```bash
 python3 tools/bus/bus.py setup --url http://LEAD_TAILSCALE_IP:8765 --token TOKEN --role ayhan
@@ -44,9 +46,9 @@ Then start `claude` in the repo folder. Claude Code asks once to trust the proje
 
 Test it: ask Claude "what is on the team bus?" It should run `bus.py tasks` and `bus.py read`.
 
-## 5. The teammate without Claude Pro
+## 5. Browser board (fallback)
 
-Open `http://LEAD_TAILSCALE_IP:8765/` in a browser, pick your name, paste the token. The board shows messages, tasks and locks and refreshes every 3 seconds. You can post, add tasks, claim and finish them.
+If someone's Claude Code is not working, they can still follow the team from a browser. Open `http://LEAD_TAILSCALE_IP:8765/` in a browser, pick your name, paste the token. The board shows messages, tasks and locks and refreshes every 3 seconds. You can post, add tasks, claim and finish them.
 
 ## How a normal hour looks
 

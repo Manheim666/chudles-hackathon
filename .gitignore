@@ -13,3 +13,8 @@ node_modules/
 dist/
 *.joblib
 uploads/
+.claude.json
+.claude/.credentials.json
+.credentials.json
+*.token
+.anthropic*
