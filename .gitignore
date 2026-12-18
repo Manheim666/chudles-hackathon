@@ -1,6 +1,4 @@
-.chudles-bus.json
-.chudles-bus.seen
-*.sqlite3
+.team-updates-seen
 .claude/settings.local.json
 .claude/worktrees/
 .env
