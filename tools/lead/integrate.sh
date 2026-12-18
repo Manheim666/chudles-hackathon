@@ -56,8 +56,8 @@ COMPOSE="skipped"
 if [ "$QUICK" = "0" ]; then
   if [ -f Makefile ] && grep -q '^test:' Makefile; then
     if make -s test >/tmp/integrate-test.log 2>&1; then TESTS="pass"; else TESTS="FAIL (see /tmp/integrate-test.log)"; fi
-  elif [ -f tools/bus/test_bus.py ]; then
-    if python3 tools/bus/test_bus.py >/tmp/integrate-test.log 2>&1; then TESTS="pass (bus only)"; else TESTS="FAIL (see /tmp/integrate-test.log)"; fi
+  elif [ -f tools/team/test_team.py ]; then
+    if python3 tools/team/test_team.py >/tmp/integrate-test.log 2>&1; then TESTS="pass (team tools only)"; else TESTS="FAIL (see /tmp/integrate-test.log)"; fi
   fi
   if [ -f docker-compose.yml ] || [ -f compose.yaml ]; then
     if docker compose up -d --build >/tmp/integrate-compose.log 2>&1; then COMPOSE="up"; else COMPOSE="FAIL (see /tmp/integrate-compose.log)"; fi

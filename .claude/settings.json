@@ -3,23 +3,20 @@
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "\"${CHUDLES_PY:-python3}\" \"$CLAUDE_PROJECT_DIR/tools/bus/bus.py\" hook", "timeout": 10 }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [
-          { "type": "command", "command": "\"${CHUDLES_PY:-python3}\" \"$CLAUDE_PROJECT_DIR/tools/bus/bus.py\" guard", "timeout": 10 }
+          { "type": "command", "command": "\"${CHUDLES_PY:-python3}\" \"$CLAUDE_PROJECT_DIR/tools/team/updates.py\"", "timeout": 15 }
         ]
       }
     ]
   },
+  "enabledMcpjsonServers": ["notion"],
   "permissions": {
     "allow": [
-      "Bash(python3 tools/bus/bus.py:*)",
-      "Bash(python tools/bus/bus.py:*)"
+      "Bash(python3 tools/team/updates.py:*)",
+      "Bash(python tools/team/updates.py:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)"
     ]
   }
 }

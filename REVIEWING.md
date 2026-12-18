@@ -52,7 +52,7 @@ git push
 gh pr merge 12 --merge
 ```
 
-Tell the member on the bus so they run `git pull` before their next commit.
+Tell the member in a comment on the PR (mention their GitHub login) so they run `git pull` before their next commit.
 
 ## 5. Take only part of a PR
 
@@ -90,7 +90,7 @@ git push
 
 - [ ] `integrate.sh` shows the branch as `merged`; tests and Docker fine
 - [ ] CI green (once `.github/workflows/` exists)
-- [ ] Bus task or issue number in the title; task moved to `done` after merge
-- [ ] Contract change announced on the bus and `docs/api-contract.md` updated
+- [ ] Issue number in the title, `Closes #N` in the body, issue labelled `status:review`
+- [ ] Contract change has a Notion Questions row (Kind `contract change`), the Notion API contract page and `docs/api-contract.md` are updated
 - [ ] No secrets, `.env`, Claude login files, models, uploads
 - [ ] The author can explain the code (ask one question if unsure)
