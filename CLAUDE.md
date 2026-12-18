@@ -35,9 +35,17 @@ Shared files belong to nobody alone: `docs/api-contract.md`, `taxonomy.yaml`, sc
 
 You read and write Notion through the project MCP server `notion` (in `.mcp.json`). If it is not connected, tell your person to run `/mcp` and log in.
 
+Log things to Notion with the helper (Windows: `python`):
+
+- `python3 tools/team/team.py note "..."`: an Activity log row for something done outside GitHub, such as a decision at the table, a result, or "blocked until the API runs". Offer this whenever your person tells you about one.
+- `python3 tools/team/team.py ask --to <role|everyone> --kind "<ask|contract change|blocker|FYI>" "..."`: a Questions row.
+- `python3 tools/team/team.py inbox`: open questions for your person. `python3 tools/team/team.py answer <id> "..."`: answer one and mark it Answered.
+
+Show your person the exact text and wait for their yes before `note`, `ask` or `answer`. If `team.py` says Notion is not set up, use the MCP server instead.
+
 ## Staying up to date
 
-Before every prompt, a hook runs `tools/team/updates.py`. It puts new GitHub activity by other people since your last prompt at the top of your context: pushes with their commit messages, PRs opened or merged, issues opened, closed, assigned or labelled, comments and reviews. To see the last 30 events by hand, run `python3 tools/team/updates.py --all` (Windows: `python`). The hook needs `gh auth login` done once.
+Before every prompt, a hook runs `tools/team/updates.py`. It puts new activity by other people since your last prompt at the top of your context: Notion notes, open questions addressed to your person, and from GitHub pushes with their commit messages, PRs opened or merged, issues opened, closed, assigned or labelled, comments and reviews. To see the last 30 events by hand, run `python3 tools/team/updates.py --all` (Windows: `python`). The hook needs `gh auth login` done once.
 
 Before you start work, and every time the hook shows updates:
 

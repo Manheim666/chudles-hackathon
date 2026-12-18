@@ -8,7 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import notion_activity
+import team
 import updates
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PR = {"number": 7, "title": "Add routes", "merged": True, "html_url": "https://x/pr/7", "head": {"ref": "ayhan"}, "base": {"ref": "main"}, "body": "Closes #3"}
 
@@ -62,6 +65,109 @@ class UpdatesTest(unittest.TestCase):
         self.assertIn("merged PR #7", updates.describe(self.ev("PullRequestEvent", {"action": "closed", "pull_request": PR})))
         self.assertIn("+status:review", updates.describe(self.ev("IssuesEvent", {"action": "labeled", "label": {"name": "status:review"}, "issue": {"number": 2, "title": "x"}})))
         self.assertIsNone(updates.describe(self.ev("WatchEvent", {})))
+
+
+class FakeNotion(BaseHTTPRequestHandler):
+    pages = []
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, obj):
+        data = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+
+    def do_GET(self):
+        self.reply({"object": "database"})
+
+    def do_POST(self):
+        b = self.body()
+        if self.path == "/pages":
+            pid = f"{len(self.pages):08d}-aaaa-bbbb-cccc-dddddddddddd"
+            row = {"id": pid, "created_time": f"2026-12-19T10:{len(self.pages):02d}:00.000Z", "db": b["parent"]["database_id"], "properties": {}}
+            for k, v in b["properties"].items():
+                if "title" in v or "rich_text" in v:
+                    key = "title" if "title" in v else "rich_text"
+                    row["properties"][k] = {key: [{"plain_text": i["text"]["content"]} for i in v[key]]}
+                else:
+                    row["properties"][k] = v
+            self.pages.append(row)
+            return self.reply(row)
+        db = self.path.split("/")[2]
+        rows = [r for r in self.pages if r["db"] == db]
+        flat = json.dumps(b.get("filter", {}))
+        if '"note"' in flat:
+            rows = [r for r in rows if r["properties"].get("Kind", {}).get("select", {}).get("name") == "note"]
+        for f in b.get("filter", {}).get("and", []):
+            after = f.get("created_time", {}).get("after")
+            if after:
+                rows = [r for r in rows if r["created_time"] > after]
+        if "does_not_equal" in flat:
+            rows = [r for r in rows if r["properties"].get("Status", {}).get("status", {}).get("name") != "Answered"]
+        self.reply({"results": rows})
+
+    def do_PATCH(self):
+        b = self.body()
+        pid = self.path.split("/")[2]
+        for r in self.pages:
+            if r["id"] == pid:
+                r["properties"].update(b["properties"])
+        self.reply({"ok": True})
+
+
+class TeamNotionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = HTTPServer(("127.0.0.1", 0), FakeNotion)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.c = {"token": "t", "activity": "act", "questions": "qs"}
+        team.API = f"http://127.0.0.1:{cls.srv.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+
+    def test_flow(self):
+        team.note(self.c, "yunis", "decided at the table: Mantine")
+        team.note(self.c, "ayhan", "my own note")
+        q = team.ask(self.c, "yunis", "ayhan", "contract change", "add field 'deadline' to /documents?")
+        team.ask(self.c, "ayhan", "yunis", "ask", "own question to yunis")
+        notes = team.notes_since(self.c, "ayhan", "2026-12-19T00:00:00Z")
+        self.assertEqual([team.fmt_note(r) for r in notes], ["10:00 yunis (note): decided at the table: Mantine"])
+        box = team.inbox(self.c, "ayhan")
+        self.assertEqual(len(box), 1)
+        self.assertIn("yunis -> ayhan (contract change): add field 'deadline'", team.fmt_question(box[0]))
+        team.call(self.c, "PATCH", f"/pages/{team.find_page(self.c, q['id'][:8])}", {"properties": {"Status": {"status": {"name": "Answered"}}}})
+        self.assertEqual(team.inbox(self.c, "ayhan"), [])
+
+    def test_hook_lines(self):
+        os.environ["TEAM_ROLE"] = "asif-hajizada"
+        old = team.config
+        team.config = lambda: self.c
+        try:
+            FakeNotion.pages.clear()
+            team.note(self.c, "yunis", "theme colours agreed")
+            team.ask(self.c, "yunis", "everyone", "FYI", "editing docker-compose.yml: add redis")
+            s = {}
+            orig_exists = type(team.CONF).exists
+            type(team.CONF).exists = lambda self: True
+            try:
+                first = updates.notion_lines(s, False)
+                second = updates.notion_lines(s, False)
+            finally:
+                type(team.CONF).exists = orig_exists
+        finally:
+            team.config = old
+            del os.environ["TEAM_ROLE"]
+        self.assertEqual(len(first), 2)
+        self.assertTrue(first[1].startswith("OPEN QUESTION"))
+        self.assertEqual(second, [])
 
 
 if __name__ == "__main__":
