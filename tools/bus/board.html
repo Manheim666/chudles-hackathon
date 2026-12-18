@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chudles team bus</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e6e8ec; --muted:#9aa3b2; --accent:#4f8cff;
+          --asif-habilov:#4f8cff; --ayhan:#2fbf71; --yunis:#f5a524; --asif-hajizada:#e05ab8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  input, select, button, textarea { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  button { cursor:pointer; background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { display:grid; grid-template-columns: 1.3fr 1fr; gap:16px; padding:16px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
+  #msgs { height:62vh; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+  .m { padding:6px 8px; border-left:3px solid var(--line); background:#1d2129; border-radius:4px; white-space:pre-wrap; word-break:break-word; }
+  .who { font-weight:600; } .meta { color:var(--muted); font-size:12px; }
+  .t { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); align-items:baseline; }
+  .st { font-size:11px; padding:1px 6px; border-radius:10px; background:var(--line); white-space:nowrap; }
+  .st.done { background:#1f4d33; } .st.blocked { background:#5a2323; } .st.review { background:#4d3f1f; } .st.claimed { background:#1f3559; }
+  form { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  form textarea { flex:1 1 100%; min-height:48px; }
+  @media (max-width: 800px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chudles team bus</h1>
+  <label>Me <select id="me">
+    <option>asif-habilov</option><option>ayhan</option><option>yunis</option><option>asif-hajizada</option>
+  </select></label>
+  <label>Token <input id="tok" type="password" size="18" autocomplete="off"></label>
+  <span id="state" class="meta"></span>
+</header>
+<main>
+  <section>
+    <h2>Messages</h2>
+    <div id="msgs" aria-live="polite"></div>
+    <form id="send">
+      <textarea id="text" placeholder="Message to the team (Ctrl+Enter sends)"></textarea>
+      <select id="to"><option>all</option><option>asif-habilov</option><option>ayhan</option><option>yunis</option><option>asif-hajizada</option></select>
+      <select id="kind"><option>note</option><option>ask</option><option>answer</option><option>contract</option><option>done</option><option>blocker</option></select>
+      <button>Send</button>
+    </form>
+  </section>
+  <section>
+    <h2>Tasks</h2>
+    <div id="tasks"></div>
+    <form id="add">
+      <input id="title" placeholder="New task" style="flex:1">
+      <button>Add</button>
+    </form>
+    <h2 style="margin-top:16px">File locks</h2>
+    <div id="locks" class="meta"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$("tok").value = localStorage.getItem("busToken") || "";
+$("me").value = localStorage.getItem("busMe") || "asif-hajizada";
+$("tok").onchange = () => { localStorage.setItem("busToken", $("tok").value); refresh(); };
+$("me").onchange = () => localStorage.setItem("busMe", $("me").value);
+
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: { "Authorization": "Bearer " + $("tok").value, "Content-Type": "application/json" },
+    body: body ? JSON.stringify({ who: $("me").value, ...body }) : undefined,
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function color(who) { return getComputedStyle(document.documentElement).getPropertyValue("--" + who) || "var(--line)"; }
+
+async function refresh() {
+  try {
+    const [msgs, tasks, locks] = await Promise.all([api("/api/messages?after=0"), api("/api/tasks"), api("/api/locks")]);
+    const box = $("msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.replaceChildren(...msgs.map(m => {
+      const d = el("div", "m"); d.style.borderLeftColor = color(m.sender);
+      const who = el("span", "who", m.sender); who.style.color = color(m.sender);
+      const meta = el("span", "meta", " " + new Date(m.ts * 1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})
+        + (m.recipient !== "all" ? " → " + m.recipient : "") + " · " + m.kind);
+      d.append(who, meta, el("div", null, m.text)); return d;
+    }));
+    if (atBottom) box.scrollTop = box.scrollHeight;
+    $("tasks").replaceChildren(...tasks.map(t => {
+      const row = el("div", "t");
+      row.append(el("span", "st " + t.status, t.status), el("span", null, "#" + t.id + " " + t.title),
+        el("span", "meta", (t.owner || "unowned") + (t.depends ? " · needs " + t.depends : "") + (t.note ? " · " + t.note : "")));
+      if (t.status === "open") { const b = el("button", null, "Claim"); b.onclick = () => api(`/api/tasks/${t.id}/claim`, {}).then(refresh, alert); row.append(b); }
+      if (t.status !== "done" && t.owner === $("me").value) { const b = el("button", null, "Done"); b.onclick = () => api(`/api/tasks/${t.id}/done`, {}).then(refresh, alert); row.append(b); }
+      return row;
+    }));
+    $("locks").replaceChildren(...(locks.length ? locks.map(l => el("div", null, l.path + " — " + l.owner + (l.reason ? " (" + l.reason + ")" : ""))) : [el("div", null, "none")]));
+    $("state").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (e) { $("state").textContent = "error: " + e.message; }
+}
+$("send").onsubmit = e => { e.preventDefault(); const text = $("text").value.trim(); if (!text) return;
+  api("/api/messages", { text, to: $("to").value, kind: $("kind").value }).then(() => { $("text").value = ""; refresh(); }, alert); };
+$("text").onkeydown = e => { if (e.key === "Enter" && e.ctrlKey) $("send").requestSubmit(); };
+$("add").onsubmit = e => { e.preventDefault(); const title = $("title").value.trim(); if (!title) return;
+  api("/api/tasks", { title }).then(() => { $("title").value = ""; refresh(); }, alert); };
+refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

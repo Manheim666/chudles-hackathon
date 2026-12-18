@@ -1,0 +1,15 @@
+.chudles-bus.json
+.chudles-bus.seen
+*.sqlite3
+.claude/settings.local.json
+.claude/worktrees/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+node_modules/
+.venv/
+dist/
+*.joblib
+uploads/
