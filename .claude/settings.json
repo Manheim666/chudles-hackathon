@@ -6,7 +6,7 @@
           {
             "type": "command",
             "command": "\"${CHUDLES_PY:-python3}\" \"$CLAUDE_PROJECT_DIR/tools/team/updates.py\"",
-            "timeout": 15
+            "timeout": 30
           }
         ]
       }

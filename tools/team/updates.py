@@ -29,7 +29,7 @@ ROOT = repo_root()
 SEEN = ROOT / ".team-updates-seen"
 
 
-def gh(*args, timeout=8):
+def gh(*args, timeout=12):
     r = subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, timeout=timeout, encoding="utf-8")
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "gh failed")
@@ -95,7 +95,7 @@ def fetch():
     return json.loads(gh("api", "repos/{owner}/{repo}/events?per_page=60"))
 
 
-PR_ACTIONS = ("opened", "reopened", "closed", "ready_for_review")
+PR_ACTIONS = ("opened", "reopened", "closed", "merged", "ready_for_review")
 ISSUE_ACTIONS = ("opened", "closed", "reopened", "assigned", "labeled")
 ROLES = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaa": "asif-hajizada"}
 SETTLE = timedelta(minutes=3)
@@ -112,7 +112,7 @@ def gh_key(e):
             return None
         return "push:" + head[:7]
     if t == "PullRequestEvent" and p.get("action") in PR_ACTIONS:
-        action = "closed" if p.get("action") == "closed" else p.get("action")
+        action = "closed" if p.get("action") in ("closed", "merged") else p.get("action")
         return f"pr:{p.get('number') or p.get('pull_request', {}).get('number')}:{action}"
     if t == "IssuesEvent" and p.get("action") in ISSUE_ACTIONS:
         if p.get("action") == "labeled" and not p.get("label", {}).get("name", "").startswith("status:"):
@@ -172,7 +172,7 @@ def backfill_row(e, repo_url):
     if t == "PullRequestEvent":
         pr = p.get("pull_request", {})
         num = p.get("number") or pr.get("number")
-        merged = p.get("action") == "closed" and pr.get("merged")
+        merged = p.get("action") == "merged" or (p.get("action") == "closed" and pr.get("merged"))
         action = "merged" if merged else p.get("action")
         return who, "merge" if merged else "pull request", f"PR #{num} {action}: {short(pr.get('title') or '', 80)}", (pr.get("head") or {}).get("ref", ""), "backfilled from GitHub", pr.get("html_url") or f"{repo_url}/pull/{num}"
     if t == "IssuesEvent":
@@ -306,7 +306,7 @@ def notion_lines(s, show_all):
         since = s.get("notion_since") or (now - timedelta(hours=2)).isoformat(timespec="seconds")
         if show_all:
             since = (now - timedelta(hours=6)).isoformat(timespec="seconds")
-        rows = team.activity_since(c, who, since)
+        rows = team.activity_since(c, "" if show_all else who, since)
         asked = team.inbox(c, who)
     except (SystemExit, OSError, ValueError, KeyError) as err:
         return [f"[Notion updates unavailable: {err}]"]
