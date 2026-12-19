@@ -23,13 +23,18 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Document, User  # noqa: E402
+from app.models import AuditEvent, Correction, Document, RoutingDecision, User  # noqa: E402
 from app.routers import chat  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from app.routers.documents import MAX_UPLOAD_MB  # noqa: E402
 
 object.__setattr__(settings, "upload_dir", Path(_tmp) / "uploads")
 settings.upload_dir.mkdir()
+
+
+def auth_header(c: TestClient, username: str = "admin", password: str = "admin") -> dict:
+    token = c.post("/auth/login", json={"username": username, "password": password}).json()["token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 def wait_until_processed(client: TestClient, doc_id: int, seconds: float = 15) -> dict:
@@ -208,7 +213,30 @@ def test_reprocess_and_derkenar(c: TestClient):
     print("ok  reprocess: samples refused, own documents rerun; dərkənar draft is 503 when the model is down")
 
 
+def test_departments_and_settings_need_admin(c: TestClient):
+    clerk = auth_header(c, "umumi", "umumi123")
+    body = {"name": "Kənar şöbə", "head": "X"}
+    assert c.post("/departments", json=body).status_code == 401
+    assert c.post("/departments", json=body, headers=clerk).status_code == 403
+    dept_id = c.get("/departments").json()[0]["id"]
+    assert c.patch(f"/departments/{dept_id}", json={"head": "x"}).status_code == 401
+    assert c.patch(f"/departments/{dept_id}", json={"head": "x"}, headers=clerk).status_code == 403
+    assert c.get("/settings").status_code == 401
+    assert c.get("/settings", headers=clerk).status_code == 403
+    print("ok  departments + settings: create, edit and settings refused without an admin token")
+
+
 def test_departments_and_settings(c: TestClient):
+    admin = auth_header(c)
+    c.headers.update(admin)
+    try:
+        _departments_and_settings(c)
+    finally:
+        for k in admin:
+            c.headers.pop(k)
+
+
+def _departments_and_settings(c: TestClient):
     r = c.post("/departments", json={"name": "Test şöbəsi", "head": "Test Müdir", "keywords": "test"})
     assert r.status_code == 200
     created = r.json()
@@ -289,7 +317,57 @@ def test_oversized_upload_refused(c: TestClient):
     big = b"x" * (MAX_UPLOAD_MB * 1024 * 1024 + 1)
     r = c.post("/documents", files={"file": ("böyük.txt", big, "text/plain")})
     assert r.status_code == 413, r.status_code
+    assert MAX_UPLOAD_MB == 10 and r.json()["detail"] == "Fayl 10 MB-dan böyük ola bilməz."
     print(f"ok  upload: files over {MAX_UPLOAD_MB} MB are refused with 413")
+
+
+def test_cancel_document(c: TestClient):
+    user = auth_header(c, "umumi", "umumi123")
+    with SessionLocal() as db:
+        doc = Document(intake_number=f"T-C{time.time_ns()}", text="x", status="processing", processing_step="queued")
+        db.add(doc)
+        db.commit()
+        doc_id = doc.id
+    assert c.post(f"/documents/{doc_id}/cancel").status_code == 401
+    r = c.post(f"/documents/{doc_id}/cancel", headers=user)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "pending_review" and out["processing_step"] == "failed" and out["error"] == "İşləmə dayandırıldı", out
+    assert any(e["text"] == "AI emalı dayandırıldı" for e in out["events"]), out["events"]
+    assert c.post(f"/documents/{doc_id}/cancel", headers=user).status_code == 409
+    assert c.post("/documents/999999/cancel", headers=user).status_code == 404
+    print("ok  cancel: processing document goes to review as stopped, 409 when not processing, needs login")
+
+
+def test_delete_document(c: TestClient):
+    user = auth_header(c, "umumi", "umumi123")
+    r = c.post("/documents", files={"file": ("silinəcək.txt", "Silinəcək sənəd mətni".encode(), "text/plain")})
+    doc = wait_until_processed(c, r.json()["id"])
+    with SessionLocal() as db:
+        stored = Path(db.get(Document, doc["id"]).file_path)
+        db.add(Correction(document_id=doc["id"], to_department_id=department_ids(c)["Ümumi şöbə"]["id"], user="t"))
+        db.commit()
+    page_image = stored.with_name(f"{stored.stem}_p1.jpg")
+    page_image.write_bytes(b"jpg")
+    assert stored.exists()
+    assert c.delete(f"/documents/{doc['id']}").status_code == 401
+    assert c.delete(f"/documents/{doc['id']}", headers=user).status_code == 200
+    assert c.get(f"/documents/{doc['id']}").status_code == 404
+    assert not stored.exists() and not page_image.exists()
+    with SessionLocal() as db:
+        for model in (Correction, AuditEvent, RoutingDecision):
+            assert not db.scalars(select(model).where(model.document_id == doc["id"])).first(), model
+    assert c.delete(f"/documents/{doc['id']}", headers=user).status_code == 404
+
+    asset = Path(__file__).parent.parent / "app" / "seed_assets" / "skan_yataqxana.jpg"
+    with SessionLocal() as db:
+        outside = Document(intake_number=f"T-D{time.time_ns()}", text="x", status="pending_review", file_path=str(asset))
+        db.add(outside)
+        db.commit()
+        outside_id = outside.id
+    assert c.delete(f"/documents/{outside_id}", headers=user).status_code == 200
+    assert asset.exists(), "files outside the upload folder are never deleted"
+    print("ok  delete: document, its rows, upload and page images removed; seed assets kept; needs login")
 
 
 def test_reprocess_sent_document_drops_old_assignment(c: TestClient):

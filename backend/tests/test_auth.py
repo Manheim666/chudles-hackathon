@@ -95,16 +95,16 @@ def main():
         {"id": first["id"], "name": first["name"] + " (müdir)", "title": "müdir"}, *kept,
         {"name": "Yeni İcraçı", "title": "mütəxəssis"},
     ]}
-    r = c.patch(f"/departments/{dept['id']}", json=body)
+    r = c.patch(f"/departments/{dept['id']}", json=body, headers=admin_h)
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["name"] == body["name"]
     assert [e["name"] for e in out["executors"]] == [first["name"] + " (müdir)", *(e["name"] for e in rest), "Yeni İcraçı"]
     other = c.get("/departments").json()[1]["name"]
-    assert c.patch(f"/departments/{dept['id']}", json={"name": other}).status_code == 400
+    assert c.patch(f"/departments/{dept['id']}", json={"name": other}, headers=admin_h).status_code == 400
 
     without_new = [{"id": e["id"], "name": e["name"]} for e in out["executors"][:-1]]
-    assert len(c.patch(f"/departments/{dept['id']}", json={"executors": without_new}).json()["executors"]) == len(without_new)
+    assert len(c.patch(f"/departments/{dept['id']}", json={"executors": without_new}, headers=admin_h).json()["executors"]) == len(without_new)
 
     db = SessionLocal()
     doc = Document(intake_number="T-1", text="x", status="sent")
@@ -113,7 +113,7 @@ def main():
     db.add(Assignment(document_id=doc.id, department_id=dept["id"], executor_id=first["id"], decided_by="user"))
     db.commit()
     db.close()
-    assert c.patch(f"/departments/{dept['id']}", json={"executors": without_new[1:]}).status_code == 400
+    assert c.patch(f"/departments/{dept['id']}", json={"executors": without_new[1:]}, headers=admin_h).status_code == 400
     assert len(c.get("/departments").json()[0]["executors"]) == len(without_new)
 
     print("auth tests ok")

@@ -83,12 +83,18 @@ def decode_token(token: str) -> dict | None:
     return claims if claims.get("exp", 0) > time.time() else None
 
 
-def require_admin(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> User:
+def require_user(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> User:
     claims = decode_token(authorization.removeprefix("Bearer ").strip())
     if not claims:
         raise HTTPException(401, "Sessiyanın vaxtı bitib, yenidən daxil olun")
     user = db.scalar(select(User).where(User.username == claims.get("sub")))
-    if not user or not user.is_active or user.role != "admin":
+    if not user or not user.is_active:
+        raise HTTPException(401, "Sessiyanın vaxtı bitib, yenidən daxil olun")
+    return user
+
+
+def require_admin(user: User = Depends(require_user)) -> User:
+    if user.role != "admin":
         raise HTTPException(403, "Bu əməliyyat yalnız admin üçündür")
     return user
 

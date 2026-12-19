@@ -20,21 +20,53 @@ from .ollama_client import AIUnavailable, chat, chat_json
 
 log = logging.getLogger(__name__)
 MAX_CHARS = 12000
+ML_TIMEOUT_S = 90
 
 _queue: asyncio.Queue[int] = asyncio.Queue()
+_queued: set[int] = set()
+_skip: set[int] = set()
+_running: dict[int, asyncio.Task] = {}
 
 
 def enqueue(doc_id: int) -> None:
+    _skip.discard(doc_id)
+    if doc_id in _queued:
+        return
+    _queued.add(doc_id)
     _queue.put_nowait(doc_id)
+
+
+async def cancel(doc_id: int) -> bool:
+    """Stop one document: drop it from the queue, or cancel its processing without stopping the worker."""
+    task = _running.get(doc_id)
+    if task and not task.done():
+        task.cancel()
+        await asyncio.wait({task}, timeout=10)
+        return True
+    if doc_id in _queued and doc_id not in _skip:
+        _skip.add(doc_id)
+        return True
+    return False
 
 
 async def worker() -> None:
     while True:
         doc_id = await _queue.get()
+        _queued.discard(doc_id)
         try:
-            await process(doc_id)
-        except Exception:  # never let one bad document kill the worker
-            log.exception("processing failed for document %s", doc_id)
+            if doc_id in _skip:
+                _skip.discard(doc_id)
+                continue
+            task = asyncio.create_task(process(doc_id))
+            _running[doc_id] = task
+            try:
+                await asyncio.wait({task})
+            finally:
+                _running.pop(doc_id, None)
+                if not task.done():
+                    task.cancel()
+            if not task.cancelled() and task.exception():  # never let one bad document kill the worker
+                log.error("processing failed for document %s", doc_id, exc_info=task.exception())
         finally:
             _queue.task_done()
 
@@ -52,7 +84,7 @@ async def _data(doc: Document, step: str, **data) -> None:
 
 async def classify(text: str) -> dict | None:
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with httpx.AsyncClient(timeout=ML_TIMEOUT_S) as client:
             r = await client.post(f"{settings.ml_url}/classify", json={"text": text})
             r.raise_for_status()
             return r.json()
@@ -87,14 +119,15 @@ async def process(doc_id: int) -> None:
         await _step(db, doc, "ocr")
         images: list[str] = []
         image_paths: list[Path] = []
+        note = ""
         if not doc.text and doc.file_path:
             got = await asyncio.to_thread(intake.read_file, Path(doc.file_path))
-            doc.text, images, image_paths = got.text, got.images_b64, got.image_paths
-            if got.note:
-                add_event(db, doc.id, "Sistem", got.note)
+            doc.text, images, image_paths, note = got.text, got.images_b64, got.image_paths, got.note
+            if note:
+                add_event(db, doc.id, "Sistem", note)
             db.commit()
         if not doc.text and not images:
-            raise AIUnavailable("Sənəddən mətn çıxarmaq mümkün olmadı")
+            raise AIUnavailable(note or "Sənəddən mətn çıxarmaq mümkün olmadı")
         await _data(doc, "ocr", text=(doc.text or "")[:MAX_CHARS], is_image=bool(images))
 
         # 2. Extraction + classification in one structured call
@@ -107,13 +140,13 @@ async def process(doc_id: int) -> None:
         try:
             main = await chat_json([system, _user_message(doc.text, images)], schema,
                                    temperature=settings.main_temperature)
-        except AIUnavailable:
+        except AIUnavailable as e:
             if not images:
                 raise
             # Model build may not accept images: fall back to Tesseract and send text only.
             ocr = await asyncio.to_thread(intake.tesseract_ocr, image_paths)
             if not ocr:
-                raise
+                raise AIUnavailable(f"Model şəkli oxuya bilmədi, Tesseract OCR da mövcud deyil ({e})")
             doc.text, images = ocr, []
             add_event(db, doc.id, "Sistem", "Model şəkli oxuya bilmədi, Tesseract OCR istifadə olundu")
             schema = prompts.extraction_schema(names)
