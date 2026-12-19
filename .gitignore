@@ -1,0 +1,10 @@
+backend/.venv/
+backend/.env
+backend/data/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/.next/
+.claude/settings.local.json
+graphify-out/
+frontend/tsconfig.tsbuildinfo

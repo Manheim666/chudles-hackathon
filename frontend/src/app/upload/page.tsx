@@ -1,0 +1,168 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { api, currentDept, fmtTime, STEP_LABEL, STEPS, type Doc } from "@/lib/api";
+import { useLive } from "@/lib/live";
+
+type Job = { id: number; intake: string; name: string; step: string; doc?: Doc };
+
+const SOURCES: [string, string][] = [["upload", "Kompüterdən"], ["scanner", "Skanerdən"], ["email", "E-poçtdan"], ["eds", "Elektron sənəd sistemindən"], ["phone", "Telefonla"]];
+const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.docx,.txt,.eml";
+
+export default function UploadPage() {
+  const [over, setOver] = useState(false);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [source, setSource] = useState("upload");
+  const [paste, setPaste] = useState("");
+  const [err, setErr] = useState("");
+  const [recent, setRecent] = useState<Doc[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const camInput = useRef<HTMLInputElement>(null);
+
+  const loadRecent = () => api.documents({ limit: "6" }).then((d) => setRecent(d.filter((x) => !x.is_sample))).catch(() => {});
+  useEffect(() => { loadRecent(); }, []);
+
+  useLive((e) => {
+    if (e.type === "processing_data") return;
+    if (e.type === "processing_step")
+      setJobs((js) => js.map((j) => (j.id === e.document_id ? { ...j, step: e.step } : j)));
+    if (e.type === "document_routed")
+      setJobs((js) => js.map((j) => (j.id === e.document.id ? { ...j, step: "done", doc: e.document } : j)));
+    if (e.type !== "processing_step") loadRecent();
+  });
+
+  const send = async (fd: FormData, name: string) => {
+    setErr("");
+    fd.set("source", source);
+    try {
+      const r = await api.upload(fd);
+      setJobs((js) => [{ id: r.id, intake: r.intake_number, name, step: "queued" }, ...js]);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const sendFiles = (files: FileList | null) => {
+    if (!files) return;
+    for (const f of Array.from(files)) {
+      const fd = new FormData();
+      fd.set("file", f);
+      send(fd, f.name);
+    }
+  };
+
+  const sendText = () => {
+    if (!paste.trim()) return;
+    const fd = new FormData();
+    fd.set("text", paste);
+    send(fd, paste.trim().split("\n")[0].slice(0, 60));
+    setPaste("");
+  };
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <h1 className="h1">Yeni sənəd</h1>
+          <p className="lead">Məktubu əlavə edin — AI onu oxuyub hansı şöbəyə getməli olduğunu təklif edəcək.</p>
+        </div>
+      </header>
+
+      <div className="upload-grid">
+      <div className="upload-main">
+      <div
+        className={`drop ${over ? "over" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); sendFiles(e.dataTransfer.files); }}
+      >
+        <span className="drop-icon"><Icon name="upload" size={26} /></span>
+        <div className="drop-title">Faylı bura atın</div>
+        <div className="muted">PDF, Word, şəkil və ya e-poçt faylı</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginTop: 6 }}>
+          <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>Fayl seç</button>
+          <button className="btn" onClick={() => camInput.current?.click()}><Icon name="camera" size={16} />Şəkil çək</button>
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginTop: 6, whiteSpace: "nowrap" }} className="muted">
+          Haradan gəlib?
+          <select className="select" value={source} onChange={(e) => setSource(e.target.value)}>
+            {SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { sendFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={camInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { sendFiles(e.target.files); e.target.value = ""; }} />
+      </div>
+
+      {jobs.length > 0 && (
+        <section aria-label="Yüklənən fayllar" aria-live="polite">
+          <div className="card jobs">{jobs.map((j) => <JobRow key={j.id} job={j} />)}</div>
+        </section>
+      )}
+
+      {err && <div className="warn-box" style={{ color: "var(--danger)" }}>Əlavə olunmadı: {err}</div>}
+
+      <section className="card paste-card">
+        <div className="label">Fayl yoxdur? Mətni yapışdırın</div>
+        <textarea aria-label="Məktubun mətni" className="paste" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Hörmətli rektor, …" />
+        <button className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={!paste.trim()} onClick={sendText}>Əlavə et</button>
+      </section>
+      </div>
+
+      <aside className="upload-side">
+        <section className="card side-section">
+          <div className="label">Son əlavə olunanlar</div>
+          {recent.length > 0 ? (
+            <ul className="recent">
+              {recent.map((d) => (
+                <li key={d.id}>
+                  <Link href={`/documents/${d.id}`}>
+                    <span className="trunc">{d.title}</span>
+                    <span className="muted" style={{ flex: "none" }}>{fmtTime(d.received_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted" style={{ margin: 0, fontSize: 13 }}>Hələ heç nə əlavə olunmayıb.</p>}
+        </section>
+        <p className="lock-note"><Icon name="lock" size={14} />Fayllar bu kompüterdən kənara çıxmır.</p>
+      </aside>
+      </div>
+    </div>
+  );
+}
+
+// Badge text and bar colour per pipeline step.
+const JOB_STEP: Record<string, [string, string]> = {
+  queued: ["Növbədə", "var(--ink-3)"],
+  ocr: ["Mətn tanınır (OCR)", "#0e7490"],
+  extract: ["Məlumat çıxarılır", "#7c3aed"],
+  classify: ["Təsnif olunur", "var(--primary)"],
+  derkenar: ["Dərkənar yazılır", "#4f46e5"],
+  done: ["Hazırdır", "var(--success)"],
+  failed: ["Oxunmadı", "var(--warning)"],
+};
+
+function JobRow({ job }: { job: Job }) {
+  const d = job.doc;
+  const failed = job.step === "done" && !d?.decision;
+  const step = failed ? "failed" : job.step;
+  const idx = step === "done" || failed ? STEPS.length : Math.max(STEPS.indexOf(step), 0);
+  const pct = Math.max(Math.round(((idx + (step === "done" || failed ? 0 : 0.5)) / STEPS.length) * 100), 5);
+  const [label, color] = JOB_STEP[step] ?? JOB_STEP.queued;
+  const dept = d ? currentDept(d) : null;
+  const side = failed ? "şöbəni özünüz seçin"
+    : step === "done" && dept && d?.decision ? `${dept.name} · ${Math.round(d.decision.confidence * 100)}%`
+    : "gözləyin…";
+  return (
+    <Link href={`/documents/${job.id}`} className="job" style={{ ["--c" as string]: color }}>
+      <span className="job-icon"><Icon name="doc" size={18} /></span>
+      <span className="job-main">
+        <strong title={job.name}>{job.name}</strong>
+        <span className="bar" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></span>
+      </span>
+      <span className="job-badge">{label}</span>
+      <span className="job-side" title={side}>{side}</span>
+    </Link>
+  );
+}
