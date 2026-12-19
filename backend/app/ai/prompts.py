@@ -56,17 +56,6 @@ def extraction_schema(department_names: list[str]) -> dict:
     }
 
 
-def vote_schema(department_names: list[str]) -> dict:
-    return {
-        "type": "object",
-        "properties": {"department": {"type": "string", "enum": department_names}},
-        "required": ["department"],
-    }
-
-
-VOTE_INSTRUCTION = "Bu sənədi hansı şöbə icra etməlidir? Yalnız şöbənin adını qaytar."
-
-
 def derkenar_messages(doc_summary: str, department: str, executor: str, deadline: str | None) -> list[dict]:
     dl = f" Son tarix: {deadline}." if deadline else ""
     return [

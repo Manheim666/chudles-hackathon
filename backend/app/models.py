@@ -13,6 +13,7 @@ def now() -> datetime:
 class Department(Base):
     __tablename__ = "departments"
     id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str | None] = mapped_column(String(40), unique=True)
     name: Mapped[str] = mapped_column(String(120), unique=True)
     description: Mapped[str] = mapped_column(Text, default="")  # goes into the prompt
     keywords: Mapped[str] = mapped_column(Text, default="")  # comma separated
@@ -68,9 +69,10 @@ class RoutingDecision(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
     suggested_department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
-    confidence: Mapped[float] = mapped_column(Float, default=0.0)  # 0..1, vote share
-    per_department_scores: Mapped[dict] = mapped_column(JSON, default=dict)  # {dept name: share}
-    votes: Mapped[list] = mapped_column(JSON, default=list)  # raw department names, one per vote
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    per_department_scores: Mapped[dict] = mapped_column(JSON, default=dict)
+    votes: Mapped[list] = mapped_column(JSON, default=list)
+    source: Mapped[str | None] = mapped_column(String(20))
     evidence: Mapped[list] = mapped_column(JSON, default=list)
     derkenar_draft: Mapped[str | None] = mapped_column(Text)
     model_name: Mapped[str] = mapped_column(String(120))
@@ -111,8 +113,3 @@ class AuditEvent(Base):
     actor: Mapped[str] = mapped_column(String(120))
     text: Mapped[str] = mapped_column(Text)
 
-
-class Setting(Base):
-    __tablename__ = "settings"
-    key: Mapped[str] = mapped_column(String(60), primary_key=True)
-    value: Mapped[str] = mapped_column(String(500))

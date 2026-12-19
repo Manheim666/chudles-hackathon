@@ -11,14 +11,14 @@ from ..ai.ollama_client import AIUnavailable, chat_json, health
 from ..config import settings
 from ..db import get_db
 from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor
-from ..services import active_departments, get_threshold, serialize_document, set_threshold
+from ..services import active_departments, serialize_document
 
 router = APIRouter(tags=["admin"])
 
 
 def _dept_out(d: Department, month_count: int = 0) -> dict:
     return {
-        "id": d.id, "name": d.name, "description": d.description, "keywords": d.keywords, "head": d.head,
+        "id": d.id, "code": d.code, "name": d.name, "description": d.description, "keywords": d.keywords, "head": d.head,
         "color": d.color, "is_active": d.is_active, "month_count": month_count,
         "executors": [{"id": e.id, "name": e.name, "title": e.title} for e in d.executors],
     }
@@ -76,21 +76,9 @@ def update_department(dept_id: int, body: DepartmentPatch, db: Session = Depends
     return _dept_out(d)
 
 
-class SettingsIn(BaseModel):
-    auto_route_threshold: int = Field(ge=50, le=100)
-
-
 @router.get("/settings")
-def get_settings(db: Session = Depends(get_db)):
-    return {"auto_route_threshold": get_threshold(db), "model_name": settings.model_name,
-            "votes_k": settings.votes_k}
-
-
-@router.put("/settings")
-def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
-    set_threshold(db, body.auto_route_threshold)
-    db.commit()
-    return get_settings(db)
+def get_settings():
+    return {"model_name": settings.model_name}
 
 
 @router.get("/health")

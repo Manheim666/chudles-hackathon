@@ -214,11 +214,10 @@ def test_departments_and_settings(c: TestClient):
     assert patched["is_active"] is False and patched["color"] == "#000000" and patched["name"] == "Test şöbəsi"
     assert c.patch("/departments/999999", json={"head": "x"}).status_code == 404
 
-    assert c.put("/settings", json={"auto_route_threshold": 49}).status_code == 422
-    assert c.put("/settings", json={"auto_route_threshold": 101}).status_code == 422
-    assert c.put("/settings", json={"auto_route_threshold": 90}).json()["auto_route_threshold"] == 90
-    assert c.get("/settings").json()["auto_route_threshold"] == 90
-    print("ok  departments + settings: create, duplicate, patch, threshold range 50-100")
+    assert c.patch(f"/departments/{created['id']}", json={"code": "HACK"}).json()["code"] is None
+    assert c.put("/settings", json={"auto_route_threshold": 90}).status_code == 405
+    assert set(c.get("/settings").json()) == {"model_name"}
+    print("ok  departments + settings: create, duplicate, patch, code read-only, threshold gone")
 
 
 def test_stats_and_log(c: TestClient):
