@@ -177,11 +177,17 @@ const DAY = 86_400_000;
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
+/** Required date fields start at today; optional ones stay blank so the letter does not claim a date the student never chose. */
+export function initialValues(t: Template, today: Date): V {
+  return Object.fromEntries(t.fields.filter((f) => f.type === "date" && !f.optional).map((f) => [f.key, isoDay(today)]));
+}
+
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
 /** min/max for <input type="date"> so the picker offers only allowed days. */
 export function dateBounds(f: Field, today: Date): { min?: string; max?: string } {
   if (!f.days) return {};
-  const t = midnight(today).getTime();
-  return { min: isoDay(new Date(t + f.days[0] * DAY)), max: isoDay(new Date(t + f.days[1] * DAY)) };
+  return { min: isoDay(addDays(today, f.days[0])), max: isoDay(addDays(today, f.days[1])) };
 }
 
 // A "word" this long is keyboard mashing, not Azerbaijani (long real words stay under ~25 letters).
