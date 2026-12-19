@@ -49,6 +49,21 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
     return { position: idx >= 0 ? idx + 1 : null, total: queue.length, next, prev, remaining: others.length };
   }, [queue, id]);
 
+  const prevId = info.prev?.id;
+  const nextId = info.position && info.position < info.total ? info.next?.id : undefined;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      const target = e.key === "ArrowLeft" ? prevId : e.key === "ArrowRight" ? nextId : undefined;
+      if (!target) return;
+      e.preventDefault();
+      router.push(`/documents/${target}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prevId, nextId, router]);
+
   const goNext = (fallbackToList: boolean) => {
     if (info.next) router.push(`/documents/${info.next.id}`);
     else if (fallbackToList) router.push("/");
