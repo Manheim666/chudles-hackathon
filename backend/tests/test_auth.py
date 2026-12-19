@@ -14,7 +14,7 @@ from app.routers.auth import LoginIn, decode_token, encode_token, login
 
 def main():
     before = time.time()
-    out = login(LoginIn(username="  Admin ", password="admin123"))
+    out = login(LoginIn(username="  Admin ", password="admin"))
     assert out["role"] == "admin" and "password" not in out
     assert abs(out["exp"] - before - settings.jwt_ttl_minutes * 60) < 5
     claims = decode_token(out["token"])

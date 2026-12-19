@@ -13,7 +13,7 @@ router = APIRouter(tags=["auth"])
 
 # shortcut: demo accounts with plain passwords in code, move to the database with hashed passwords before real use.
 DEMO_ACCOUNTS = [
-    {"username": "admin", "password": "admin123", "name": "Sistem Admini", "role": "admin", "unit": ""},
+    {"username": "admin", "password": "admin", "name": "Sistem Admini", "role": "admin", "unit": ""},
     {"username": "umumi", "password": "umumi123", "name": "Kargüzar Ümumi", "role": "clerk", "unit": "Ümumi şöbə"},
     {"username": "filologiya", "password": "filol123", "name": "Kargüzar Filologiya", "role": "clerk", "unit": "Filologiya fakültəsi"},
     {"username": "mexriyaz", "password": "mexri123", "name": "Kargüzar Mexanika", "role": "clerk", "unit": "Mexanika-riyaziyyat fakültəsi"},
