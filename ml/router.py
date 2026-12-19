@@ -14,10 +14,10 @@ TAXONOMY = ROOT / "taxonomy.yaml"
 OLLAMA = "http://localhost:11434/api/generate"
 LLM_MODEL = "gemma4:e4b"
 CLASSIFIER_THRESHOLD = 0.7
-LLM_THRESHOLD = 0.99
 EXAMPLES = 4
 EXAMPLE_CHARS = 600
 LETTER_CHARS = 2000
+ZERO_SHOT_CHARS = 3000
 
 
 def departments():
@@ -30,7 +30,7 @@ def train(texts, labels, groups):
     model = CANDIDATES["tfidf_words_lr"]()
     model.fit(texts, labels, logisticregression__sample_weight=np.array([1 / size[g] for g in groups]))
     retriever = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit(texts)
-    return {"model": model, "classifier_threshold": CLASSIFIER_THRESHOLD, "llm_threshold": LLM_THRESHOLD,
+    return {"model": model, "classifier_threshold": CLASSIFIER_THRESHOLD, "review_rule": "examples_and_zero_shot_agree",
             "llm_model": LLM_MODEL, "labels": list(model.classes_), "retriever": retriever,
             "examples": retriever.transform(texts), "example_texts": list(texts), "example_labels": list(labels)}
 
@@ -43,6 +43,9 @@ def similar_examples(bundle, text):
 def llm_prompt(letter, examples, depts):
     lines = "\n".join(f"{code}: {name}. {desc}" for code, name, desc in depts)
     shown = "\n\n".join(f"Nümunə məktub:\n{text[:EXAMPLE_CHARS]}\nŞöbə: {label}" for text, label in examples)
+    if not examples:
+        return (f"Universitetə daxil olan məktubu düzgün şöbəyə yönləndir. Şöbələr:\n{lines}\n\n"
+                f"Məktub:\n{letter[:ZERO_SHOT_CHARS]}\n\nYalnız şöbə kodunu JSON kimi qaytar.")
     return (f"Universitetə daxil olan məktubu düzgün şöbəyə yönləndir. Şöbələr:\n{lines}\n\n"
             f"Əvvəl yönləndirilmiş oxşar məktublar:\n\n{shown}\n\n"
             f"Yeni məktub:\n{letter[:LETTER_CHARS]}\n\nYalnız şöbə kodunu JSON kimi qaytar.")
@@ -79,8 +82,9 @@ def route(bundle, text, llm=ask_llm):
                 "needs_review": False, "top_k": top_k}
     try:
         label, confidence = llm(text, similar_examples(bundle, text))
+        second_opinion, _ = llm(text, [])
     except OSError:
         return {"label": top_k[0]["label"], "confidence": top_k[0]["confidence"], "source": "classifier",
                 "needs_review": True, "top_k": top_k}
     return {"label": label, "confidence": round(confidence, 3), "source": "llm",
-            "needs_review": confidence < bundle["llm_threshold"], "top_k": top_k}
+            "needs_review": label != second_opinion, "top_k": top_k}

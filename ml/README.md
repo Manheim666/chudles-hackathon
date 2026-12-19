@@ -4,7 +4,7 @@ Routes a letter's text to one of the departments in `taxonomy.yaml`.
 
 1. TF-IDF + logistic regression decides when its confidence is at least 0.7.
 2. Otherwise gemma4:e4b (Ollama) decides. It sees the 4 most similar labelled training letters as examples.
-3. If gemma4's confidence is below 0.99, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
+3. gemma4 also answers once without examples. If the two answers differ, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
 
 Results on the frozen test set are in `docs/metrics/`.
 
