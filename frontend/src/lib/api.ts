@@ -140,7 +140,7 @@ async function stopOrDiscard<T>(path: string, init: RequestInit): Promise<T> {
   try {
     return await req<T>(path, init);
   } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) throw new ApiError(e.status, NOT_SUPPORTED);
+    if (e instanceof ApiError && e.status === 405) throw new ApiError(405, NOT_SUPPORTED);
     if (e instanceof ApiError && e.status === 409) throw new ApiError(409, ALREADY_DONE);
     if (e instanceof ApiError && e.status === 413) throw new ApiError(413, TOO_BIG);
     throw e;

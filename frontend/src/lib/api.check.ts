@@ -57,11 +57,12 @@ assert.equal((await api.cancel(9)).error, "İşləmə dayandırıldı");
 assert.equal(calls.at(-1).url, `${API}/documents/9/cancel`);
 assert.equal(calls.at(-1).init.method, "POST");
 
-for (const status of [404, 405]) {
-  globalThis.fetch = reply(status, { detail: status === 404 ? "Not Found" : "Method Not Allowed" });
-  await assert.rejects(api.cancel(9), (e) => e.status === status && e.message === NOT_SUPPORTED);
-  await assert.rejects(api.discard(9), (e) => e.status === status && e.message === NOT_SUPPORTED);
-}
+globalThis.fetch = reply(405, { detail: "Method Not Allowed" });
+await assert.rejects(api.cancel(9), (e) => e.status === 405 && e.message === NOT_SUPPORTED);
+await assert.rejects(api.discard(9), (e) => e.status === 405 && e.message === NOT_SUPPORTED);
+globalThis.fetch = reply(404, { detail: "Sənəd tapılmadı" });
+await assert.rejects(api.cancel(9), (e) => e.status === 404 && e.message === "Sənəd tapılmadı");
+await assert.rejects(api.discard(9), (e) => e.status === 404 && e.message === "Sənəd tapılmadı");
 globalThis.fetch = reply(409, { detail: "Document is not processing" });
 await assert.rejects(api.cancel(9), (e) => e.status === 409 && /dayandırmaq mümkün deyil/.test(e.message));
 

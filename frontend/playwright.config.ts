@@ -27,6 +27,7 @@ export default defineConfig({
       env: {
         DATABASE_URL: `sqlite:///${database}`,
         OLLAMA_URL: "http://127.0.0.1:9",
+        ML_URL: "http://127.0.0.1:9",
         IMAP_HOST: "",
         CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
       },
