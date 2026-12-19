@@ -223,7 +223,7 @@ kbd { font-family: inherit; font-size: 11px; line-height: 1; padding: 3px 6px; b
 .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
 .tbl.has-bulkbar th:first-child, .tbl.has-bulkbar th:last-child { border-radius: 0; }
 
-.table-wrap { overflow-x: auto; }
+.table-wrap { position: relative; overflow-x: auto; }
 .inbox .table-wrap { overflow: visible; }
 .tbl { width: 100%; min-width: 680px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-3); padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -807,6 +807,11 @@ details.history[open] { padding-bottom: 14px; }
   .tbl-docs .cell-sub { flex-wrap: wrap; row-gap: 4px; }
   .tbl-docs .tip-body { display: none !important; }
   .tbl-docs .quick { background: var(--success-soft); color: var(--success); }
+}
+@container inbox (min-width: 600px) and (max-width: 980px) {
+  .tbl-docs tr { grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) auto; grid-template-areas: "sel doc dept act" "sel doc due act" "sel doc status act"; column-gap: 16px; row-gap: 6px; }
+  .tbl-docs .c-doc { align-self: start; }
+  .tbl-docs .c-status { padding-left: 34px; }
 }
 
 @media (max-width: 760px) {
