@@ -1,0 +1,242 @@
+case_key,label,group,split
+erizeler/ərizə-qnv-95,KADRLAR,,handwritten
+vetendas/22,KADRLAR,,handwritten
+vetendas/23,KADRLAR,,handwritten
+vetendas/34,TEDRIS,,handwritten
+vetendas/37,TEDRIS,,handwritten
+vetendas/39,QEBUL,,handwritten
+vetendas/40,QEBUL,,handwritten
+vetendas/41,QEBUL,,handwritten
+vetendas/44,TEDRIS,,handwritten
+vetendas/45,TEDRIS,,handwritten
+vetendas/46,TEDRIS,,handwritten
+vetendas/50,TEDRIS,,handwritten
+vetendas/51,TEDRIS,,handwritten
+vetendas/60,ELM,,handwritten
+vetendas/87,UMUMI,,handwritten
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında1,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında10,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında2,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında3,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında4,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında5,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında6,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında7,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında8,TEDRIS,g000,test
+emr/1-10/Akademik məzuniyyətin verilməsi haqqında9,TEDRIS,g000,test
+erizeler/ərizə-qnv-103,KADRLAR,g020,test
+erizeler/ərizə-qnv-104,KADRLAR,g020,test
+erizeler/ərizə-qnv-105,KADRLAR,g020,test
+erizeler/ərizə-qnv-113,KADRLAR,g023,test
+erizeler/ərizə-qnv-120,KADRLAR,g020,test
+erizeler/ərizə-qnv-123,KADRLAR,g020,test
+erizeler/ərizə-qnv-127,KADRLAR,g027,test
+erizeler/ərizə-qnv-130,KADRLAR,g028,test
+erizeler/ərizə-qnv-131,KADRLAR,g028,test
+erizeler/ərizə-qnv-132,KADRLAR,g029,test
+erizeler/ərizə-qnv-133,KADRLAR,g029,test
+erizeler/ərizə-qnv-134,KADRLAR,g029,test
+erizeler/ərizə-qnv-135,KADRLAR,g029,test
+erizeler/ərizə-qnv-136,KADRLAR,g029,test
+erizeler/ərizə-qnv-138,KADRLAR,g029,test
+erizeler/ərizə-qnv-139,KADRLAR,g029,test
+erizeler/ərizə-qnv-148,KADRLAR,g033,test
+erizeler/ərizə-qnv-149,KADRLAR,g033,test
+erizeler/ərizə-qnv-150,KADRLAR,g033,test
+erizeler/ərizə-qnv-161,KADRLAR,g040,test
+erizeler/ərizə-qnv-162,KADRLAR,g040,test
+erizeler/ərizə-qnv-163,KADRLAR,g040,test
+erizeler/ərizə-qnv-164,KADRLAR,g041,test
+erizeler/ərizə-qnv-165,KADRLAR,g040,test
+erizeler/ərizə-qnv-85,KADRLAR,g010,test
+erizeler/ərizə-qnv-91,KADRLAR,g011,test
+erizeler/ərizə-qnv-92,KADRLAR,g012,test
+erizeler/ərizə-qnv-93,KADRLAR,g012,test
+vetendas/16,MALIYYE,g057,test
+vetendas/2,UMUMI,g043,test
+vetendas/28,TEDRIS,g067,test
+vetendas/3,UMUMI,g044,test
+vetendas/30,ELM,g069,test
+vetendas/32,TEDRIS,g071,test
+vetendas/36,TEDRIS,g074,test
+vetendas/4,UMUMI,g045,test
+vetendas/52,QEBUL,g081,test
+vetendas/59,QEBUL,g088,test
+vetendas/62,BEYNELXALQ,g090,test
+vetendas/64,BEYNELXALQ,g092,test
+vetendas/66,BEYNELXALQ,g094,test
+vetendas/73,QEBUL,g101,test
+vetendas/76,QEBUL,g104,test
+vetendas/77,QEBUL,g105,test
+vetendas/8,QEBUL,g049,test
+vetendas/89,QEBUL,g116,test
+emr/11-20/ezamiyyə 10,KADRLAR,g001,train
+emr/11-20/ezamiyyə 7,KADRLAR,g001,train
+emr/11-20/ezamiyyə1,KADRLAR,g001,train
+emr/11-20/ezamiyyə2,KADRLAR,g001,train
+emr/11-20/ezamiyyə3,KADRLAR,g001,train
+emr/11-20/ezamiyyə4,KADRLAR,g001,train
+emr/11-20/ezamiyyə5,KADRLAR,g001,train
+emr/11-20/ezamiyyə6,KADRLAR,g001,train
+emr/11-20/ezamiyyə8,KADRLAR,g001,train
+emr/11-20/ezamiyyə9,KADRLAR,g001,train
+emr/21-30/Kreditin tanınması haqqında1,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında10,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında2,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında3,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında4,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında5,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında6,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında7,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında8,TEDRIS,g002,train
+emr/21-30/Kreditin tanınması haqqında9,TEDRIS,g002,train
+emr/31-40/ödənişsiz məzuniyyət1,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət10,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət2,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət3,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət4,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət5,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət6,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət7,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət8,KADRLAR,g003,train
+emr/31-40/ödənişsiz məzuniyyət9,KADRLAR,g003,train
+emr/41-50/Tələbələrin akademik borcu1,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu10,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu2,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu3,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu4,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu5,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu6,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu7,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu8,TEDRIS,g004,train
+emr/41-50/Tələbələrin akademik borcu9,TEDRIS,g004,train
+erizeler/ərizə-qnv-100,KADRLAR,g018,train
+erizeler/ərizə-qnv-101,KADRLAR,g019,train
+erizeler/ərizə-qnv-102,KADRLAR,g019,train
+erizeler/ərizə-qnv-106,KADRLAR,g021,train
+erizeler/ərizə-qnv-107,KADRLAR,g022,train
+erizeler/ərizə-qnv-108,KADRLAR,g022,train
+erizeler/ərizə-qnv-109,KADRLAR,g021,train
+erizeler/ərizə-qnv-110,KADRLAR,g021,train
+erizeler/ərizə-qnv-111,KADRLAR,g021,train
+erizeler/ərizə-qnv-112,KADRLAR,g022,train
+erizeler/ərizə-qnv-114,KADRLAR,g022,train
+erizeler/ərizə-qnv-115,KADRLAR,g021,train
+erizeler/ərizə-qnv-116,KADRLAR,g024,train
+erizeler/ərizə-qnv-117,KADRLAR,g024,train
+erizeler/ərizə-qnv-118,KADRLAR,g024,train
+erizeler/ərizə-qnv-119,KADRLAR,g019,train
+erizeler/ərizə-qnv-121,KADRLAR,g025,train
+erizeler/ərizə-qnv-122,KADRLAR,g019,train
+erizeler/ərizə-qnv-124,KADRLAR,g026,train
+erizeler/ərizə-qnv-125,KADRLAR,g026,train
+erizeler/ərizə-qnv-126,KADRLAR,g026,train
+erizeler/ərizə-qnv-128,KADRLAR,g026,train
+erizeler/ərizə-qnv-129,KADRLAR,g026,train
+erizeler/ərizə-qnv-137,KADRLAR,g030,train
+erizeler/ərizə-qnv-140,KADRLAR,g031,train
+erizeler/ərizə-qnv-141,KADRLAR,g031,train
+erizeler/ərizə-qnv-142,KADRLAR,g007,train
+erizeler/ərizə-qnv-143,KADRLAR,g007,train
+erizeler/ərizə-qnv-144,KADRLAR,g007,train
+erizeler/ərizə-qnv-145,KADRLAR,g007,train
+erizeler/ərizə-qnv-146,KADRLAR,g032,train
+erizeler/ərizə-qnv-147,KADRLAR,g032,train
+erizeler/ərizə-qnv-151,KADRLAR,g032,train
+erizeler/ərizə-qnv-152,KADRLAR,g032,train
+erizeler/ərizə-qnv-153,KADRLAR,g034,train
+erizeler/ərizə-qnv-154,KADRLAR,g035,train
+erizeler/ərizə-qnv-155,KADRLAR,g036,train
+erizeler/ərizə-qnv-156,KADRLAR,g036,train
+erizeler/ərizə-qnv-157,KADRLAR,g036,train
+erizeler/ərizə-qnv-158,KADRLAR,g037,train
+erizeler/ərizə-qnv-159,KADRLAR,g038,train
+erizeler/ərizə-qnv-160,KADRLAR,g039,train
+erizeler/ərizə-qnv-76,KADRLAR,g005,train
+erizeler/ərizə-qnv-77,KADRLAR,g005,train
+erizeler/ərizə-qnv-78,KADRLAR,g006,train
+erizeler/ərizə-qnv-79,KADRLAR,g007,train
+erizeler/ərizə-qnv-80,KADRLAR,g007,train
+erizeler/ərizə-qnv-81,KADRLAR,g008,train
+erizeler/ərizə-qnv-82,KADRLAR,g009,train
+erizeler/ərizə-qnv-83,KADRLAR,g009,train
+erizeler/ərizə-qnv-84,KADRLAR,g009,train
+erizeler/ərizə-qnv-86,KADRLAR,g008,train
+erizeler/ərizə-qnv-87,KADRLAR,g008,train
+erizeler/ərizə-qnv-88,KADRLAR,g007,train
+erizeler/ərizə-qnv-89,KADRLAR,g007,train
+erizeler/ərizə-qnv-90,KADRLAR,g007,train
+erizeler/ərizə-qnv-94,KADRLAR,g013,train
+erizeler/ərizə-qnv-96,KADRLAR,g014,train
+erizeler/ərizə-qnv-97,KADRLAR,g015,train
+erizeler/ərizə-qnv-98,KADRLAR,g016,train
+erizeler/ərizə-qnv-99,KADRLAR,g017,train
+vetendas/1,MALIYYE,g042,train
+vetendas/10,QEBUL,g051,train
+vetendas/11,QEBUL,g052,train
+vetendas/12,QEBUL,g053,train
+vetendas/13,BEYNELXALQ,g054,train
+vetendas/14,UMUMI,g055,train
+vetendas/15,UMUMI,g056,train
+vetendas/17,UMUMI,g058,train
+vetendas/18,KADRLAR,g059,train
+vetendas/19,KADRLAR,g060,train
+vetendas/20,KADRLAR,g061,train
+vetendas/21,KADRLAR,g062,train
+vetendas/24,TEDRIS,g063,train
+vetendas/25,ELM,g064,train
+vetendas/26,UMUMI,g065,train
+vetendas/27,TEDRIS,g066,train
+vetendas/29,TEDRIS,g068,train
+vetendas/31,QEBUL,g070,train
+vetendas/33,QEBUL,g072,train
+vetendas/35,TEDRIS,g073,train
+vetendas/38,TEDRIS,g075,train
+vetendas/42,QEBUL,g076,train
+vetendas/43,TEDRIS,g077,train
+vetendas/47,TEDRIS,g078,train
+vetendas/48,TEDRIS,g079,train
+vetendas/49,TEDRIS,g080,train
+vetendas/5,UMUMI,g046,train
+vetendas/53,QEBUL,g082,train
+vetendas/54,QEBUL,g083,train
+vetendas/55,QEBUL,g084,train
+vetendas/56,QEBUL,g085,train
+vetendas/57,QEBUL,g086,train
+vetendas/58,QEBUL,g087,train
+vetendas/6,UMUMI,g047,train
+vetendas/61,ELM,g089,train
+vetendas/63,BEYNELXALQ,g091,train
+vetendas/65,BEYNELXALQ,g093,train
+vetendas/67,BEYNELXALQ,g095,train
+vetendas/68,BEYNELXALQ,g096,train
+vetendas/69,BEYNELXALQ,g097,train
+vetendas/7,QEBUL,g048,train
+vetendas/70,MALIYYE,g098,train
+vetendas/71,QEBUL,g099,train
+vetendas/72,QEBUL,g100,train
+vetendas/74,QEBUL,g102,train
+vetendas/75,QEBUL,g103,train
+vetendas/78,QEBUL,g106,train
+vetendas/79,QEBUL,g107,train
+vetendas/80,QEBUL,g108,train
+vetendas/81,TEDRIS,g109,train
+vetendas/82,TEDRIS,g110,train
+vetendas/83,TEDRIS,g111,train
+vetendas/84,TEDRIS,g112,train
+vetendas/85,TEDRIS,g113,train
+vetendas/86,UMUMI,g114,train
+vetendas/88,TEDRIS,g115,train
+vetendas/9,QEBUL,g050,train
+vetendas/90,QEBUL,g117,train
+xidmeti_melumat/1,TEDRIS,g118,train
+xidmeti_melumat/10,TEDRIS,g118,train
+xidmeti_melumat/12,BEYNELXALQ,g120,train
+xidmeti_melumat/14,BEYNELXALQ,g119,train
+xidmeti_melumat/16,UMUMI,g121,train
+xidmeti_melumat/18,UMUMI,g122,train
+xidmeti_melumat/19,TEDRIS,g123,train
+xidmeti_melumat/2,BEYNELXALQ,g119,train
+xidmeti_melumat/4,BEYNELXALQ,g120,train
+xidmeti_melumat/6,UMUMI,g121,train
+xidmeti_melumat/8,UMUMI,g122,train

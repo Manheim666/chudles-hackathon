@@ -19,7 +19,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
         run: |
-          for pair in asif-habilov:Manheim666 ayhan:AyhanAghayev yunis:YunisSadig asif-hajizada:hajizadaa; do
+          for pair in asif-habilov:Manheim666 ayhan:AyhanAghayev yunis:YunisSadig asif-hajizada:hajizadaaa; do
             label="owner:${pair%%:*}"
             login="${pair##*:}"
             for n in $(gh issue list --repo "$R" --state open --label "$label" --limit 200 --json number,assignees \

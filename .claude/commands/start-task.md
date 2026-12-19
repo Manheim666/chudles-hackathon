@@ -1,14 +1,14 @@
 ---
 description: Start work on a GitHub issue. Reads the issue, assigns it to me, checks Notion for questions and recent activity, agrees on done and a plan before any code.
 argument-hint: "[issue-number]"
-allowed-tools: "Bash(gh issue view *) Bash(gh issue list *) Bash(git status *) Bash(git branch *) Bash(git log *) Bash(python3 tools/team/updates.py *) Bash(python tools/team/updates.py *)"
+allowed-tools: "Bash(gh issue view *) Bash(gh issue list *) Bash(git status *) Bash(git branch *) Bash(git log *) Bash(gh api user *) Bash(python3 tools/team/updates.py *) Bash(python tools/team/updates.py *)"
 ---
 
 Start work on GitHub issue $ARGUMENTS. Strip a leading `#` if there is one. Do not write or edit code until step 7 is done.
 
 On Windows use `python` instead of `python3`.
 
-1. Find out who I am: run `git branch --show-current`. My role is the branch name (`asif-habilov`, `ayhan`, `yunis` or `asif-hajizada`). If it is `main` or not one of these, stop and tell me.
+1. Find out who I am: run `gh api user --jq .login` and look up my role in the table in CLAUDE.md. Run `git branch --show-current`. If it is `main` or not one of `front`, `back`, `ml`, `design`, `infra`, stop and tell me. If the task's folders belong to another area branch, tell me to `git switch` to it first.
 2. Read the issue: `gh issue view <number> --json number,title,body,labels,assignees,comments`.
    - If it is assigned to someone else, or has an `owner:` label for another role, stop. Tell me who has it and offer to run `/ask-team`.
    - If it is labelled `status:blocked`, read the comments and tell me what it waits for.

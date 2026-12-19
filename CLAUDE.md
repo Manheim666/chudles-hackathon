@@ -4,16 +4,16 @@ Four people work in this repo, each through their own Claude Code session. You a
 
 ## Who is who
 
-Your role is the name of your personal branch. Run `git branch --show-current` to see it. If it prints `main` or a branch that is not in the table, stop and tell your person.
+Your role comes from your GitHub login (`gh api user --jq .login`) through this table. Your branch says which area you are working on, not who you are (see Git below).
 
 | Role | GitHub login | Area | Owns paths |
 |---|---|---|---|
 | `asif-habilov` | `Manheim666` | Lead, scope, AI/ML, data, evaluation, final merge | `ml/`, `data/` |
 | `ayhan` | `AyhanAghayev` | Backend: API, database, document statuses, deadlines, notifications; backend half of Docker, integration checks and demo data | `api/` |
 | `yunis` | `YunisSadig` | Frontend and integration: React app, frontend half of Docker, CI, demo tag | `frontend/`, `.github/workflows/` |
-| `asif-hajizada` | `hajizadaa` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/az.json`, `frontend/src/theme.ts` |
+| `asif-hajizada` | `hajizadaaa` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/az.json`, `frontend/src/theme.ts` |
 
-`docker-compose.yml` is shared by `ayhan` (API and database services) and `yunis` (frontend service). Infrastructure issues labelled with both say in a comment who does which half.
+`docker-compose.yml` is shared by `ayhan` (API and database services) and `yunis` (frontend service); changes to it go on the `infra` branch. Infrastructure issues labelled with both say in a comment who does which half.
 
 `az.json` and `theme.ts` belong to `asif-hajizada`. Others ask her through a Notion Questions row before editing them.
 
@@ -95,7 +95,7 @@ Before you start a task, also confirm in one short question what "done" means fo
 
 1. Start a task by assigning it to yourself and marking it in progress: `gh issue edit N --add-assignee @me --add-label status:in-progress`. Do not work on an issue another person is assigned to; ask them in a comment or a Questions row instead.
 2. Blocked: `gh issue edit N --add-label status:blocked`, then comment on the issue saying what you wait for and from whom, with their GitHub login (for example `@AyhanAghayev`).
-3. Finished: open a PR from your personal branch into `main` with `Closes #N` in the body, then `gh issue edit N --remove-label status:in-progress --add-label status:review`.
+3. Finished: open a PR from the area branch into `main` with `Closes #N` in the body, then `gh issue edit N --remove-label status:in-progress --add-label status:review`.
 4. Any change to an interface another role depends on (API routes, request or response shapes, status codes, label codes, env vars) gets a Questions row with Kind `contract change` to the affected roles, and an update to the Notion API contract page, before the PR.
 5. Keep comments and Questions rows to one or two lines. No "starting now" posts; the label already says that.
 6. Do not poll GitHub or Notion in a loop or with `/loop`. Updates reach you at the next prompt.
@@ -110,8 +110,19 @@ Before editing `docs/api-contract.md`, `taxonomy.yaml` or `docker-compose.yml`:
 
 ## Git
 
-- Work on your own branch, named like your role (`ayhan`, `yunis`, `asif-hajizada`, `asif-habilov`). Never push to `main`; it is protected.
-- Commit often, push often. When a piece works, open a PR from your branch into `main` with the template filled in and the issue number in the title (`#7 add assign endpoint`). The lead tests it together with everyone else's branch in the integration folder, then merges with a merge commit.
+- Work on the area branch that matches the folders you change. Never push to `main`; it is protected.
+
+| Branch | What goes there | Main folders |
+|---|---|---|
+| `front` | React app, pages, components, API calls from the UI | `frontend/` |
+| `back` | API, database, document statuses, deadlines, notifications | `api/` |
+| `ml` | OCR, classification, field extraction, data, evaluation | `ml/`, `data/` |
+| `design` | UI styling, Azerbaijani text, demo path, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` |
+| `infra` | Docker, CI, team tools, repo docs | `docker-compose.yml`, `.github/`, `tools/`, `*.md` |
+
+Branches belong to areas, not to people. Pick the branch that matches the folders your task touches. Two people on the same branch: `git pull` before you start and before you push.
+
+- Commit often, push often. When a piece works, open a PR from the area branch into `main` with the template filled in and the issue number in the title (`#7 add assign endpoint`). The lead tests it together with everyone else's branch in the integration folder, then merges with a merge commit.
 - After a merge, run `git pull origin main` on your branch so you build on the latest code.
 - Small PRs, several a day. A PR that sits for hours will conflict.
 - Conventional Commits with the folder as scope: `feat(api): add assign endpoint`.

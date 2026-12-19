@@ -8,7 +8,8 @@ import urllib.request
 from pathlib import Path
 
 API = os.environ.get("NOTION_API", "https://api.notion.com/v1")
-ROLES = ("asif-habilov", "ayhan", "yunis", "asif-hajizada")
+LOGINS = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaaa": "asif-hajizada"}
+ROLES = tuple(LOGINS.values())
 KINDS = ("ask", "contract change", "blocker", "FYI")
 
 
@@ -39,13 +40,19 @@ def my_role():
     env = os.environ.get("TEAM_ROLE")
     if env:
         return env
+    c = json.loads(CONF.read_text(encoding="utf-8")) if CONF.exists() else {}
+    if c.get("role") in ROLES:
+        return c["role"]
     try:
-        b = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True, timeout=5).stdout.strip()
+        login = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
-        b = ""
-    if b in ROLES:
-        return b
-    raise SystemExit(f"Cannot tell your role: branch is '{b}'. Switch to your personal branch or set TEAM_ROLE.")
+        login = ""
+    role = LOGINS.get(login)
+    if not role:
+        raise SystemExit(f"Cannot tell who you are: GitHub login is '{login}'. Run gh auth login or set TEAM_ROLE.")
+    if CONF.exists():
+        CONF.write_text(json.dumps({**c, "role": role}, indent=2), encoding="utf-8")
+    return role
 
 
 def call(c, method, path, body=None, timeout=10):
