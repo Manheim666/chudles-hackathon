@@ -118,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="app">
         <aside className="side">
           <Link href="/" className="logo" aria-label="Sənəd Yönləndir — ana səhifə">
-            <LogoMark size={40} />
+            <LogoMark size={40} tone="natural" />
             <span className="logo-text">
               <b>Sənəd Yönləndir</b>
               <span>Bakı Dövlət Universiteti</span>
