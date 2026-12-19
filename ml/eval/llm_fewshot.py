@@ -12,20 +12,7 @@ ML = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ML / "train"))
 sys.path.insert(0, str(ML))
 from compare import CANDIDATES, FOLDS, load_train
-from router import LLM_MODEL, OLLAMA, code_confidence, departments
-
-EXAMPLES = 4
-EXAMPLE_CHARS = 600
-LETTER_CHARS = 2000
-
-
-def fewshot_prompt(letter, examples, depts):
-    lines = "\n".join(f"{code}: {name}. {desc}" for code, name, desc in depts)
-    shown = "\n\n".join(f"Nümunə məktub:\n{text[:EXAMPLE_CHARS]}\nŞöbə: {label}" for text, label in examples)
-    return (f"Universitetə daxil olan məktubu düzgün şöbəyə yönləndir. Şöbələr:\n{lines}\n\n"
-            f"Əvvəl yönləndirilmiş oxşar məktublar:\n\n{shown}\n\n"
-            f"Yeni məktub:\n{letter[:LETTER_CHARS]}\n\nYalnız şöbə kodunu JSON kimi qaytar.")
-
+from router import EXAMPLES, LLM_MODEL, OLLAMA, code_confidence, departments, llm_prompt as fewshot_prompt
 
 def ask(prompt, depts):
     schema = {"type": "object", "properties": {"department": {"type": "string", "enum": [d[0] for d in depts]}},

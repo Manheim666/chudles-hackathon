@@ -18,7 +18,7 @@ def llm_answers(keys, texts, cache_path):
     for i, (key, text) in enumerate(zip(keys, texts)):
         if key not in cache:
             start = time.time()
-            cache[key] = ask(text, depts)
+            cache[key] = ask(text, [], depts)
             cache_path.write_text(json.dumps(cache, ensure_ascii=False))
             print(f"{i + 1}/{len(keys)} {key} -> {cache[key]} ({time.time() - start:.1f}s)", flush=True)
     return np.array([cache[k][0] for k in keys], dtype=object), np.array([cache[k][1] for k in keys])

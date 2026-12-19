@@ -22,15 +22,20 @@ class RouteTest(unittest.TestCase):
         self.assertEqual((result["label"], result["source"], result["needs_review"]), ("KADRLAR", "classifier", False))
 
     def test_unsure_classifier_asks_llm(self):
-        result = route(self.unsure(), "qəbul", llm=lambda text: ("QEBUL", 0.95))
+        result = route(self.unsure(), "qəbul", llm=lambda text, examples: ("QEBUL", 0.995))
         self.assertEqual((result["label"], result["source"], result["needs_review"]), ("QEBUL", "llm", False))
 
     def test_unsure_llm_goes_to_karguzar(self):
-        result = route(self.unsure(), "qəbul", llm=lambda text: ("QEBUL", 0.6))
+        result = route(self.unsure(), "qəbul", llm=lambda text, examples: ("QEBUL", 0.6))
         self.assertTrue(result["needs_review"])
 
+    def test_llm_sees_similar_labelled_letters(self):
+        seen = []
+        route(self.unsure(), "diplom arayış", llm=lambda text, examples: seen.extend(examples) or ("TEDRIS", 0.995))
+        self.assertEqual([label for _, label in seen], ["TEDRIS"] * 4)
+
     def test_llm_down_goes_to_karguzar(self):
-        def down(text):
+        def down(text, examples):
             raise ConnectionRefusedError
 
         result = route(self.unsure(), "qəbul", llm=down)

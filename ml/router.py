@@ -3,6 +3,8 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "train"))
 from compare import CANDIDATES
@@ -12,8 +14,10 @@ TAXONOMY = ROOT / "taxonomy.yaml"
 OLLAMA = "http://localhost:11434/api/generate"
 LLM_MODEL = "gemma4:e4b"
 CLASSIFIER_THRESHOLD = 0.7
-LLM_THRESHOLD = 0.9
-MAX_CHARS = 3000
+LLM_THRESHOLD = 0.99
+EXAMPLES = 4
+EXAMPLE_CHARS = 600
+LETTER_CHARS = 2000
 
 
 def departments():
@@ -25,21 +29,30 @@ def train(texts, labels, groups):
     size = Counter(groups)
     model = CANDIDATES["tfidf_words_lr"]()
     model.fit(texts, labels, logisticregression__sample_weight=np.array([1 / size[g] for g in groups]))
+    retriever = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit(texts)
     return {"model": model, "classifier_threshold": CLASSIFIER_THRESHOLD, "llm_threshold": LLM_THRESHOLD,
-            "llm_model": LLM_MODEL, "labels": list(model.classes_)}
+            "llm_model": LLM_MODEL, "labels": list(model.classes_), "retriever": retriever,
+            "examples": retriever.transform(texts), "example_texts": list(texts), "example_labels": list(labels)}
 
 
-def llm_prompt(letter, depts):
+def similar_examples(bundle, text):
+    similarity = cosine_similarity(bundle["retriever"].transform([text]), bundle["examples"])[0]
+    return [(bundle["example_texts"][i], bundle["example_labels"][i]) for i in np.argsort(-similarity)[:EXAMPLES]]
+
+
+def llm_prompt(letter, examples, depts):
     lines = "\n".join(f"{code}: {name}. {desc}" for code, name, desc in depts)
+    shown = "\n\n".join(f"Nümunə məktub:\n{text[:EXAMPLE_CHARS]}\nŞöbə: {label}" for text, label in examples)
     return (f"Universitetə daxil olan məktubu düzgün şöbəyə yönləndir. Şöbələr:\n{lines}\n\n"
-            f"Məktub:\n{letter[:MAX_CHARS]}\n\nYalnız şöbə kodunu JSON kimi qaytar.")
+            f"Əvvəl yönləndirilmiş oxşar məktublar:\n\n{shown}\n\n"
+            f"Yeni məktub:\n{letter[:LETTER_CHARS]}\n\nYalnız şöbə kodunu JSON kimi qaytar.")
 
 
-def ask_llm(letter, depts=None):
+def ask_llm(letter, examples, depts=None):
     depts = depts or departments()
     schema = {"type": "object", "properties": {"department": {"type": "string", "enum": [d[0] for d in depts]}},
               "required": ["department"]}
-    body = json.dumps({"model": LLM_MODEL, "prompt": llm_prompt(letter, depts), "format": schema, "stream": False,
+    body = json.dumps({"model": LLM_MODEL, "prompt": llm_prompt(letter, examples, depts), "format": schema, "stream": False,
                        "think": False, "logprobs": True, "options": {"temperature": 0}}).encode()
     request = urllib.request.Request(OLLAMA, body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=600) as response:
@@ -65,7 +78,7 @@ def route(bundle, text, llm=ask_llm):
         return {"label": top_k[0]["label"], "confidence": top_k[0]["confidence"], "source": "classifier",
                 "needs_review": False, "top_k": top_k}
     try:
-        label, confidence = llm(text)
+        label, confidence = llm(text, similar_examples(bundle, text))
     except OSError:
         return {"label": top_k[0]["label"], "confidence": top_k[0]["confidence"], "source": "classifier",
                 "needs_review": True, "top_k": top_k}
