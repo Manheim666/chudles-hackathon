@@ -2,9 +2,12 @@
 
 Routes a letter's text to one of the departments in `taxonomy.yaml`.
 
-1. TF-IDF + logistic regression decides when its confidence is at least 0.7.
-2. Otherwise gemma4:e4b (Ollama) decides. It sees the 4 most similar labelled training letters as examples.
-3. gemma4 also answers once without examples. If the two answers differ, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
+1. TF-IDF + logistic regression decides when its confidence is at least 0.5.
+2. Otherwise gemma4:e4b (Ollama) decides in one call. It sees the 4 most similar labelled training letters as examples. Its confidence is the probability of the department code token.
+3. If that confidence is below 0.99, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
+4. A scan with no readable text (handwriting) arrives as page images. gemma4:e4b classifies the image directly, with the same 0.99 threshold.
+
+Both thresholds were chosen on the training letters (out-of-fold), not on the test set: run `ml/eval/thresholds.py`.
 
 Results on the frozen test set are in `docs/metrics/`.
 
@@ -14,6 +17,7 @@ Results on the frozen test set are in `docs/metrics/`.
 pip install -r ml/requirements.txt
 ollama pull gemma4:e4b
 ollama pull bge-m3
+# OLLAMA_KEEP_ALIVE (default 24h) keeps the model loaded between letters
 CHAT_DOCS=../organizer_data/chatbot/BDU_Hakaton_2026_chatbot_data:../organizer_data/ders_keyfiyyeti \
   uvicorn --app-dir ml service:app --port 8001
 ```
@@ -22,7 +26,7 @@ The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). Th
 
 ## Contract (C2)
 
-`POST /classify` with body `{"text": "..."}`. The text must be 1 to 200 000 characters; anything else returns 422.
+`POST /classify` with body `{"text": "...", "images": []}`. `text` may be up to 200 000 characters; `images` holds up to 4 base64 page images and is used only when `text` is empty. A request with neither returns 422.
 
 ```json
 {
@@ -38,7 +42,8 @@ The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). Th
 
 - `label` is a code from `taxonomy.yaml`, and `name` is its Azerbaijani name.
 - `source` is `classifier` or `llm`, depending on which stage decided.
-- `top_k` always comes from the classifier.
+- `top_k` comes from the classifier for text. For images it holds the LLM's one answer.
+- For images, `label` is `null` when the LLM failed; `needs_review` is then true.
 
 `POST /chat` answers a question from the official university documents:
 
