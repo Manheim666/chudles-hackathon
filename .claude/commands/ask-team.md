@@ -8,7 +8,7 @@ I want to ask the team this: $ARGUMENTS
 
 1. Run `gh api user --jq .login` and find my role in the table in CLAUDE.md.
 2. Pick who should answer, using the ownership table in CLAUDE.md:
-   - `api/` or the database: `ayhan`
+   - `backend/` or the database: `ayhan`
    - `frontend/`, Docker, CI: `yunis`
    - `ml/`, `data/`, scope, merges: `asif-habilov`
    - `design/`, `frontend/src/theme.ts`, Azerbaijani text in `frontend/src/locales/az.json`, demo, slides: `asif-hajizada`
