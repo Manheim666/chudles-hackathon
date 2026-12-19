@@ -197,7 +197,7 @@ def _approve(db: Session, doc: Document, body: ApproveIn) -> None:
     db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=body.executor_id,
                       derkenar_text=body.derkenar_text, decided_by="user"))
     doc.status = "sent"
-    add_event(db, doc.id, body.user, f"Təsdiqləndi və {dept.name} şöbəsinə göndərildi")
+    add_event(db, doc.id, body.user, f"Təsdiqləndi və göndərildi: {dept.name}")
 
 
 @router.post("/{doc_id}/approve")
@@ -265,6 +265,8 @@ async def reprocess(doc_id: int, db: Session = Depends(get_db)):
     if doc.assignment:
         db.delete(doc.assignment)
     doc.status, doc.processing_step, doc.error = "processing", "queued", None
+    if doc.file_path:
+        doc.text = ""
     add_event(db, doc.id, "Sistem", "Yenidən AI emalına göndərildi")
     db.commit()
     db.refresh(doc)

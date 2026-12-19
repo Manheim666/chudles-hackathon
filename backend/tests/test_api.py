@@ -17,6 +17,7 @@ os.environ["IMAP_HOST"] = ""
 from tests import fake_ml  # noqa: E402
 
 os.environ["ML_URL"] = f"http://127.0.0.1:{fake_ml.start()}"
+fake_ml.reply["classify"] = {**fake_ml.reply["classify"], "needs_review": True}
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -41,7 +42,7 @@ def wait_until_processed(client: TestClient, doc_id: int, seconds: float = 15) -
     end = time.time() + seconds
     while time.time() < end:
         doc = client.get(f"/documents/{doc_id}").json()
-        if doc["status"] != "processing":
+        if doc["status"] != "processing" and doc["processing_step"] in ("done", "failed"):
             return doc
         time.sleep(0.2)
     raise AssertionError(f"document {doc_id} still processing after {seconds}s")
@@ -219,7 +220,14 @@ def test_reprocess_and_derkenar(c: TestClient):
     r = c.post(f"/documents/{own['id']}/derkenar", json={"department_id": dept["id"]})
     assert r.status_code == 503 and "AI" in r.json()["detail"]
     assert c.post(f"/documents/{own['id']}/derkenar", json={"department_id": 999999}).status_code == 400
-    print("ok  reprocess: samples refused, own documents rerun; dərkənar draft is 503 when the model is down")
+    r = c.post("/documents", files={"file": ("yenidən.txt", "Faylın əsl mətni".encode(), "text/plain")})
+    file_doc = wait_until_processed(c, r.json()["id"])
+    with SessionLocal() as db:
+        db.get(Document, file_doc["id"]).text = "köhnə OCR səs-küyü"
+        db.commit()
+    assert c.post(f"/documents/{file_doc['id']}/reprocess").json() == {"ok": True}
+    assert wait_until_processed(c, file_doc["id"])["text"] == "Faylın əsl mətni"
+    print("ok  reprocess: samples refused, own documents rerun, files read again; dərkənar draft is 503 when the model is down")
 
 
 def test_departments_and_settings_need_admin(c: TestClient):

@@ -1,4 +1,7 @@
-"""Document processing pipeline: read -> extract -> ML service classify -> dərkənar -> route.
+"""Document processing pipeline: read -> ML service classify -> route -> extract fields -> dərkənar.
+
+The routing decision is saved and announced before the slower LLM steps, so a letter is routed
+as soon as the classifier (or its LLM fallback) has decided; fields and the dərkənar follow.
 
 Runs in one background worker so the laptop's model handles one document at a
 time (Ollama would queue parallel requests anyway).
@@ -21,6 +24,7 @@ from .ollama_client import AIUnavailable, chat, chat_json
 log = logging.getLogger(__name__)
 MAX_CHARS = 12000
 ML_TIMEOUT_S = 90
+EXTRACTION_TOKENS = 600
 
 _queue: asyncio.Queue[int] = asyncio.Queue()
 _queued: set[int] = set()
@@ -82,10 +86,10 @@ async def _data(doc: Document, step: str, **data) -> None:
     await hub.broadcast({"type": "processing_data", "document_id": doc.id, "step": step, "data": data})
 
 
-async def classify(text: str) -> dict | None:
+async def classify(text: str, images: list[str]) -> dict | None:
     try:
         async with httpx.AsyncClient(timeout=ML_TIMEOUT_S) as client:
-            r = await client.post(f"{settings.ml_url}/classify", json={"text": text})
+            r = await client.post(f"{settings.ml_url}/classify", json={"text": text, "images": images})
             r.raise_for_status()
             return r.json()
     except (httpx.HTTPError, ValueError) as e:
@@ -93,19 +97,54 @@ async def classify(text: str) -> dict | None:
         return None
 
 
-def _user_message(text: str, images: list[str]) -> dict:
+async def _read_scan(db, doc: Document, image_paths: list[Path]) -> str:
+    ocr = await asyncio.to_thread(intake.tesseract_ocr, image_paths)
+    if ocr and ocr[1] >= intake.OCR_MIN_CONFIDENCE:
+        add_event(db, doc.id, "Sistem", f"Skan Tesseract OCR ilə oxundu (əminlik {round(ocr[1])}%)")
+        return ocr[0]
+    add_event(db, doc.id, "Sistem", "Skanın mətni aydın oxunmadı (əlyazma ola bilər) — şöbəni şəkildən dil modeli təyin edir")
+    return ""
+
+
+def _extraction_messages(depts, text: str, images: list[str]) -> list[dict]:
+    system = {"role": "system", "content": prompts.system_prompt(depts)}
     if text:
-        return {"role": "user", "content": f"Sənəd:\n\n{text[:MAX_CHARS]}"}
-    return {
-        "role": "user",
-        "content": "Şəkildəki sənədi diqqətlə oxu. full_text sahəsinə sənədin tam mətnini köçür.",
-        "images": images,
-    }
+        return [system, {"role": "user", "content": f"Sənəd:\n\n{text[:MAX_CHARS]}"}]
+    return [system, {"role": "user", "content": "Sənəd şəkildədir. Onu diqqətlə oxu.", "images": images}]
+
+
+def _decide(db, doc: Document, dept, ml: dict, note: str | None, evidence: list[str], latency_ms: int) -> RoutingDecision:
+    confidence = float(ml.get("confidence") or 0.0) if note is None else 0.0
+    names_by_code = {d.code: d.name for d in active_departments(db) if d.code}
+    scores = {names_by_code[t["label"]]: t["confidence"] for t in ml.get("top_k", []) if t.get("label") in names_by_code}
+    decision = RoutingDecision(
+        document_id=doc.id, suggested_department_id=dept.id, confidence=confidence,
+        per_department_scores=scores, votes=[], source=ml.get("source"), evidence=evidence,
+        model_name=f"router {ml.get('model_version', '')}".strip(), latency_ms=latency_ms,
+    )
+    db.add(decision)
+    if note is None and ml.get("needs_review") is False:
+        executor = dept.executors[0] if dept.executors else None
+        doc.status = "routed"
+        db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=executor.id if executor else None,
+                          derkenar_text="", decided_by="ai"))
+        add_event(db, doc.id, "AI", f"Avtomatik yönləndirildi: {dept.name} ({round(confidence * 100)}%)")
+    else:
+        doc.status = "pending_review"
+        add_event(db, doc.id, "AI", note or f"Təklif: {dept.name} — yoxlamaya göndərildi")
+    return decision
+
+
+async def _announce(db, doc: Document) -> None:
+    db.commit()
+    db.refresh(doc)
+    await hub.broadcast({"type": "document_routed", "document": serialize_document(doc, db)})
 
 
 async def process(doc_id: int) -> None:
     db = SessionLocal()
     t0 = time.perf_counter()
+    decision = None
     try:
         doc = db.get(Document, doc_id)
         if doc is None:
@@ -115,7 +154,6 @@ async def process(doc_id: int) -> None:
         if not names:
             raise AIUnavailable("Aktiv şöbə yoxdur")
 
-        # 1. Reading
         await _step(db, doc, "ocr")
         images: list[str] = []
         image_paths: list[Path] = []
@@ -128,35 +166,31 @@ async def process(doc_id: int) -> None:
             db.commit()
         if not doc.text and not images:
             raise AIUnavailable(note or "Sənəddən mətn çıxarmaq mümkün olmadı")
-        await _data(doc, "ocr", text=(doc.text or "")[:MAX_CHARS], is_image=bool(images))
+        if not doc.text:
+            doc.text = await _read_scan(db, doc, image_paths)
+            db.commit()
+        page_images = [] if doc.text else images
+        await _data(doc, "ocr", text=doc.text[:MAX_CHARS], is_image=bool(images))
 
-        # 2. Extraction + classification in one structured call
+        await _step(db, doc, "classify")
+        ml = await classify(doc.text, page_images) or {}
+        label = ml.get("label")
+        dept = next((d for d in depts if d.code and d.code == label), None)
+        if not ml:
+            note = "ML xidməti cavab vermədi — yoxlamaya göndərildi"
+        elif dept is None:
+            note = f"ML naməlum şöbə qaytardı ({label}) — yoxlamaya göndərildi" if label else "ML şöbəni təyin edə bilmədi — yoxlamaya göndərildi"
+        else:
+            note = None
+        await _data(doc, "classify", label=label, confidence=float(ml.get("confidence") or 0.0) if note is None else 0.0,
+                    source=ml.get("source"))
+        if dept is not None:
+            decision = _decide(db, doc, dept, ml, None, [], int((time.perf_counter() - t0) * 1000))
+            await _announce(db, doc)
+
         await _step(db, doc, "extract")
-        system = {"role": "system", "content": prompts.system_prompt(depts)}
-        schema = prompts.extraction_schema(names)
-        if images:
-            schema["properties"]["full_text"] = {"type": "string"}
-            schema["required"].append("full_text")
-        try:
-            main = await chat_json([system, _user_message(doc.text, images)], schema,
-                                   temperature=settings.main_temperature)
-        except AIUnavailable as e:
-            if not images:
-                raise
-            # Model build may not accept images: fall back to Tesseract and send text only.
-            ocr = await asyncio.to_thread(intake.tesseract_ocr, image_paths)
-            if not ocr:
-                raise AIUnavailable(f"Model şəkli oxuya bilmədi, Tesseract OCR da mövcud deyil ({e})")
-            doc.text, images = ocr, []
-            add_event(db, doc.id, "Sistem", "Model şəkli oxuya bilmədi, Tesseract OCR istifadə olundu")
-            schema = prompts.extraction_schema(names)
-            main = await chat_json([system, _user_message(doc.text, [])], schema,
-                                   temperature=settings.main_temperature)
-        if main.get("department") not in names:
-            raise AIUnavailable("Model naməlum şöbə qaytardı")
-        if images and main.get("full_text"):
-            doc.text = main["full_text"]
-
+        main = await chat_json(_extraction_messages(depts, doc.text, page_images), prompts.extraction_schema(names),
+                               temperature=settings.main_temperature, num_predict=EXTRACTION_TOKENS)
         doc.title = (main.get("subject") or "")[:300] or doc.title
         doc.doc_type = main.get("doc_type")
         doc.sender = main.get("sender")
@@ -166,32 +200,19 @@ async def process(doc_id: int) -> None:
         doc.summary = main.get("summary")
         doc.urgency = main.get("urgency")
         evidence = [e for e in (main.get("evidence") or []) if isinstance(e, str) and e.strip()][:6]
+        if decision is None:
+            dept = next((d for d in depts if d.name == main.get("department")), None)
+            if dept is None:
+                raise AIUnavailable("Model naməlum şöbə qaytardı")
+            decision = _decide(db, doc, dept, ml, note, evidence, int((time.perf_counter() - t0) * 1000))
+        decision.evidence = evidence
         db.commit()
-        await _data(doc, "extract", text=(doc.text or "")[:MAX_CHARS], fields={
+        await _data(doc, "extract", text=doc.text[:MAX_CHARS], fields={
             "doc_type": doc.doc_type, "sender": doc.sender, "outgoing_number": doc.outgoing_number,
             "doc_date": main.get("doc_date"), "deadline": main.get("deadline"), "urgency": doc.urgency,
             "subject": doc.title, "summary": doc.summary,
-        }, evidence=evidence, department=main["department"])
+        }, evidence=evidence, department=dept.name)
 
-        # 3. Department from the ML service
-        await _step(db, doc, "classify")
-        ml = await classify(doc.text) or {}
-        label = ml.get("label")
-        dept = next((d for d in depts if d.code and d.code == label), None)
-        if not ml:
-            note = "ML xidməti cavab vermədi — yoxlamaya göndərildi"
-        elif dept is None:
-            note = f"ML naməlum şöbə qaytardı ({label}) — yoxlamaya göndərildi"
-        else:
-            note = None
-        dept = dept or next(d for d in depts if d.name == main["department"])
-        confidence = float(ml.get("confidence", 0.0)) if note is None else 0.0
-        source = ml.get("source")
-        names_by_code = {d.code: d.name for d in depts if d.code}
-        scores = {names_by_code[t["label"]]: t["confidence"] for t in ml.get("top_k", []) if t.get("label") in names_by_code}
-        await _data(doc, "classify", label=label, confidence=confidence, source=source)
-
-        # 4. Dərkənar draft
         await _step(db, doc, "derkenar")
         executor = dept.executors[0] if dept.executors else None
         draft = None
@@ -204,28 +225,13 @@ async def process(doc_id: int) -> None:
         except AIUnavailable as e:
             add_event(db, doc.id, "Sistem", f"Dərkənar qaralaması alınmadı: {e}")
         await _data(doc, "derkenar", derkenar=draft, executor=executor.name if executor else None)
-
-        latency = int((time.perf_counter() - t0) * 1000)
-        db.add(RoutingDecision(
-            document_id=doc.id, suggested_department_id=dept.id, confidence=confidence,
-            per_department_scores=scores, votes=[], source=source, evidence=evidence, derkenar_draft=draft,
-            model_name=f"router {ml.get('model_version', '')}".strip(), latency_ms=latency,
-        ))
-        pct = round(confidence * 100)
-        if note is None and ml.get("needs_review") is False:
-            doc.status = "routed"
-            db.add(Assignment(document_id=doc.id, department_id=dept.id,
-                              executor_id=executor.id if executor else None,
-                              derkenar_text=draft or "", decided_by="ai"))
-            add_event(db, doc.id, "AI", f"Avtomatik yönləndirildi: {dept.name} ({pct}%)")
-        else:
-            doc.status = "pending_review"
-            add_event(db, doc.id, "AI", note or f"Təklif: {dept.name} — yoxlamaya göndərildi")
+        db.refresh(doc)
+        decision.derkenar_draft = draft
+        if draft and doc.assignment and doc.assignment.decided_by == "ai" and not doc.assignment.derkenar_text:
+            doc.assignment.derkenar_text = draft
         doc.processing_step = "done"
         doc.error = None
-        db.commit()
-        db.refresh(doc)
-        await hub.broadcast({"type": "document_routed", "document": serialize_document(doc, db)})
+        await _announce(db, doc)
     except Exception as e:
         if not isinstance(e, AIUnavailable):
             log.exception("processing failed for document %s", doc_id)
@@ -234,12 +240,13 @@ async def process(doc_id: int) -> None:
         doc = db.get(Document, doc_id)
         if doc is None:
             return
-        doc.status = "pending_review"
-        doc.processing_step = "failed"
         doc.error = str(e)
-        add_event(db, doc.id, "Sistem", f"AI emalı alınmadı ({e}) — insan yoxlamasına göndərildi")
-        db.commit()
-        db.refresh(doc)
-        await hub.broadcast({"type": "document_routed", "document": serialize_document(doc, db)})
+        if doc.status == "processing":
+            doc.status, doc.processing_step = "pending_review", "failed"
+            add_event(db, doc.id, "Sistem", f"AI emalı alınmadı ({e}) — insan yoxlamasına göndərildi")
+        else:
+            doc.processing_step = "done"
+            add_event(db, doc.id, "Sistem", f"Sahələr və dərkənar hazırlanmadı ({e})")
+        await _announce(db, doc)
     finally:
         db.close()
