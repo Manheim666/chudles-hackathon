@@ -47,7 +47,7 @@ The area branch is already open in its own folder, so work there:
 ```bash
 cd ~/Desktop/Chudles/back
 git pull
-git commit -am "fix(api): use change_status"
+git commit -am "fix(backend): use change_status"
 git push
 gh pr merge 12 --merge
 ```
@@ -62,14 +62,14 @@ GitHub has no button for this. Copy the parts you want onto another branch, open
 cd ~/Desktop/Chudles/ml
 git pull origin main
 git fetch origin back
-git checkout origin/back -- api/app/routes.py api/tests/test_routes.py
-git commit -m "feat(api): document routes (from #12)"
+git checkout origin/back -- backend/app/routes.py backend/tests/test_routes.py
+git commit -m "feat(backend): document routes (from #12)"
 git push
 gh pr create --base main --head ml --fill
 gh pr close 12 --comment "Took routes and tests in the new PR; left the schema change out because ..."
 ```
 
-Only some changes inside a file: replace the `git checkout` line with `git checkout -p origin/back -- api/app/services.py` and answer `y` or `n` for each change.
+Only some changes inside a file: replace the `git checkout` line with `git checkout -p origin/back -- backend/app/services.py` and answer `y` or `n` for each change.
 
 Only some commits: `git cherry-pick <sha1> <sha2>`.
 

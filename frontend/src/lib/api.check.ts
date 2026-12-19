@@ -1,0 +1,46 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-nocheck -- run by node directly, which needs the .ts extension
+import assert from "node:assert";
+import { API, ApiError, api, currentDept, fmtDate, fmtLongDate, STEP_LABEL, STEPS } from "./api.ts";
+
+assert.equal(fmtDate(null), "—");
+assert.equal(fmtDate(""), "—");
+assert.equal(fmtDate("2026-12-05"), "05.12.2026");
+assert.equal(fmtDate("2026-12-05T09:07:00"), "05.12.2026");
+assert.equal(fmtLongDate(new Date(2026, 11, 19)), "19 dekabr 2026, şənbə");
+
+const fin = { id: 1, name: "Maliyyə", color: "#000" };
+const hr = { id: 2, name: "Kadrlar", color: "#111" };
+assert.equal(currentDept({ assignment: { department: hr }, decision: { department: fin } }), hr);
+assert.equal(currentDept({ assignment: null, decision: { department: fin } }), fin);
+assert.equal(currentDept({ assignment: null, decision: null }), null);
+
+for (const step of STEPS) assert.ok(STEP_LABEL[step], step);
+
+const calls = [];
+const reply = (status, body) => async (url, init) => {
+  calls.push({ url, init });
+  return { ok: status < 400, status, json: async () => body };
+};
+
+globalThis.fetch = reply(200, []);
+await api.documents({ tab: "review", q: "su kəsintisi", department: undefined, urgency: "" });
+assert.equal(calls.at(-1).url, `${API}/documents?tab=review&q=su+k%C9%99sintisi`);
+
+await api.approve(7, { department_id: 3, executor_id: null, derkenar_text: "Baxın" });
+assert.equal(calls.at(-1).init.method, "POST");
+assert.deepStrictEqual(JSON.parse(calls.at(-1).init.body), { department_id: 3, executor_id: null, derkenar_text: "Baxın" });
+
+await api.saveSettings(90);
+assert.equal(calls.at(-1).init.method, "PUT");
+
+globalThis.fetch = reply(401, { detail: "İstifadəçi adı və ya şifrə yanlışdır" });
+await assert.rejects(api.login("admin", "x"), (e) => e instanceof ApiError && e.status === 401 && e.message === "İstifadəçi adı və ya şifrə yanlışdır");
+
+globalThis.fetch = reply(422, { detail: [{ loc: ["body", "password"], msg: "Field required" }] });
+await assert.rejects(api.login("admin", ""), (e) => e.status === 422 && e.message.includes("Field required"));
+
+globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError("html"); } });
+await assert.rejects(api.stats(), (e) => e.status === 502 && e.message === "Xəta 502");
+
+console.log("api checks ok");
