@@ -1,43 +1,14 @@
-import json, math, re, subprocess, sys, unicodedata, urllib.request
+import json, math, re, sys, unicodedata, urllib.request
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ingest import chunk_folder
+
 OLLAMA = "http://localhost:11434"
 EMBED_MODEL = "bge-m3"
-CHUNK_WORDS = 120
-OVERLAP_WORDS = 30
-TOP_K = 4
+TOP_K = 5
 RRF_K = 60
-HEADING = re.compile(r"^\s*(\d\.\s+\S.*|ƏLAVƏ.*)$")
-
-
-def pdf_lines(pdf):
-    text = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
-    lines = (re.sub(r"\s{2,}", " | ", line.strip()) for line in unicodedata.normalize("NFC", text).splitlines())
-    return [line for line in lines if line.strip(" |_")]
-
-
-def sections(lines):
-    title, body = "", []
-    for line in lines:
-        if HEADING.match(line):
-            if body:
-                yield title, body
-            title, body = line.strip(" |"), []
-        else:
-            body.append(line)
-    if body:
-        yield title, body
-
-
-def chunk_document(pdf):
-    chunks = []
-    for title, body in sections(pdf_lines(pdf)):
-        words = " ".join(body).split()
-        for start in range(0, max(1, len(words) - OVERLAP_WORDS), CHUNK_WORDS - OVERLAP_WORDS):
-            chunks.append({"source": pdf.name, "section": title,
-                           "text": f"{title}\n{' '.join(words[start:start + CHUNK_WORDS])}".strip()})
-    return chunks
 
 
 def tokens(text):
@@ -69,8 +40,8 @@ def embed(texts):
     return ollama("/api/embed", {"model": EMBED_MODEL, "input": texts})["embeddings"]
 
 
-def build_index(pdfs):
-    chunks = [c for pdf in pdfs for c in chunk_document(pdf)]
+def build_index(folders):
+    chunks = [c for folder in folders for c in chunk_folder(folder)]
     for chunk, vector in zip(chunks, embed([c["text"] for c in chunks])):
         chunk["vector"] = vector
     return chunks
@@ -91,27 +62,29 @@ SYSTEM = ("Sən Bakı Dövlət Universitetinin rəsmi sənədləri üzrə kömə
           "Azərbaycan dilində qısa və dəqiq cavab ver. Hər fikrin sonunda istifadə etdiyin mənbənin nömrəsini "
           "kvadrat mötərizədə yaz, məsələn [2]. Cavab mənbələrdə yoxdursa, yalnız bunu yaz: "
           "\"Bu sual üzrə rəsmi sənədlərdə məlumat tapmadım.\"")
+NO_THINK = {"qwen3": " /no_think"}
 NOT_FOUND = "Bu sual üzrə rəsmi sənədlərdə məlumat tapmadım."
 
 
 def answer(index, question, model):
     found = retrieve(index, question)
-    sources = "\n\n".join(f"[{i}] ({c['source']}, {c['section']})\n{c['text']}" for i, c in enumerate(found, 1))
-    reply = ollama("/api/chat", {"model": model, "stream": False, "think": False, "options": {"temperature": 0},
+    sources = "\n\n".join(f"[{i}] ({c['title']}; {c['section']})\n{c['text']}" for i, c in enumerate(found, 1))
+    reply = ollama("/api/chat", {"model": model, "stream": False, "think": False, "options": {"temperature": 0, "num_ctx": 6144},
                                  "messages": [{"role": "system", "content": SYSTEM},
-                                              {"role": "user", "content": f"Mənbələr:\n\n{sources}\n\nSual: {question}"}]})
-    text = reply["message"]["content"].strip()
+                                              {"role": "user", "content": f"Mənbələr:\n\n{sources}\n\nSual: {question}" + NO_THINK.get(model.split(":")[0], "")}]})
+    text = re.sub(r"<think>.*?</think>", "", reply["message"]["content"], flags=re.DOTALL).strip()
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(found)})
-    return {"answer": text, "sources": [{"n": n, "source": found[n - 1]["source"], "section": found[n - 1]["section"],
-                                         "text": found[n - 1]["text"]} for n in cited],
-            "retrieved": [c["section"] for c in found]}
+    return {"answer": text, "found": NOT_FOUND.rstrip(".") not in text and bool(cited),
+            "sources": [{"n": n, "document": found[n - 1]["document"], "title": found[n - 1]["title"],
+                         "section": found[n - 1]["section"], "excerpt": found[n - 1]["text"][:600]} for n in cited],
+            "retrieved": [c["document"] for c in found]}
 
 
 def main():
-    folder, out = Path(sys.argv[1]), Path(sys.argv[2])
-    index = build_index(sorted(folder.glob("**/*.pdf")))
+    out, folders = Path(sys.argv[1]), [Path(f) for f in sys.argv[2:]]
+    index = build_index(folders)
     out.write_text(json.dumps(index, ensure_ascii=False))
-    print(f"{len(index)} chunks from {len({c['source'] for c in index})} documents -> {out}")
+    print(f"{len(index)} chunks from {len({c['document'] for c in index})} documents -> {out}")
 
 
 if __name__ == "__main__":

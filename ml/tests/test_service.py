@@ -35,6 +35,33 @@ class ServiceTest(unittest.TestCase):
     def test_empty_text_is_rejected(self):
         self.assertEqual(self.client.post("/classify", json={"text": ""}).status_code, 422)
 
+    def test_chat_returns_answer_with_sources(self):
+        import service
+        reply = {"answer": "Aylıq 75 manat [1].", "found": True, "retrieved": ["yataqxana.docx"],
+                 "sources": [{"n": 1, "document": "yataqxana.docx", "title": "Yataqxana", "section": "Ödəniş", "excerpt": "75"}]}
+        service.CHAT_DOCS = [Path("docs")]
+        service.chat_index = lambda: ["chunk"]
+        service.chat_answer = lambda index, question, model: reply
+        body = self.client.post("/chat", json={"question": "Yataqxana neçəyədir?"}).json()
+        self.assertEqual((body["answer"], body["found"], body["sources"][0]["n"], body["model"]),
+                         ("Aylıq 75 manat [1].", True, 1, service.CHAT_MODEL))
+        self.assertNotIn("retrieved", body)
+
+    def test_chat_rejects_empty_and_long_questions(self):
+        self.assertEqual(self.client.post("/chat", json={"question": ""}).status_code, 422)
+        self.assertEqual(self.client.post("/chat", json={"question": "a" * 1001}).status_code, 422)
+
+    def test_chat_is_503_when_llm_is_down(self):
+        import service
+        service.CHAT_DOCS = [Path("docs")]
+        service.chat_index = lambda: ["chunk"]
+        def down(index, question, model):
+            raise OSError("connection refused")
+        service.chat_answer = down
+        response = self.client.post("/chat", json={"question": "Kitabxana saat neçədə açılır?"})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Çatbot", response.json()["detail"])
+
     def test_health(self):
         self.assertEqual(self.client.get("/health").json()["status"], "ok")
 

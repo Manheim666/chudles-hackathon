@@ -13,7 +13,9 @@ Results on the frozen test set are in `docs/metrics/`.
 ```bash
 pip install -r ml/requirements.txt
 ollama pull gemma4:e4b
-uvicorn --app-dir ml service:app --port 8001
+ollama pull bge-m3
+CHAT_DOCS=../organizer_data/chatbot/BDU_Hakaton_2026_chatbot_data:../organizer_data/ders_keyfiyyeti \
+  uvicorn --app-dir ml service:app --port 8001
 ```
 
 The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). The file is not in git, because it holds the text of the organizer training letters (they are the LLM's examples). Do not share it outside the team. Build it on the lead's laptop with `ml/eval/score_test.py` and copy it over.
@@ -37,6 +39,19 @@ The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). Th
 - `label` is a code from `taxonomy.yaml`, and `name` is its Azerbaijani name.
 - `source` is `classifier` or `llm`, depending on which stage decided.
 - `top_k` always comes from the classifier.
+
+`POST /chat` answers a question from the official university documents:
+
+```
+request:  {"question": "Yataqxana ayda neçəyədir?"}        1 to 1000 characters
+response: {"answer": "... [1]", "found": true,
+           "sources": [{"n": 1, "document": "yataqxana.docx", "title": "...", "section": "...", "excerpt": "..."}],
+           "model": "gemma4:e4b"}
+```
+
+`found` is false when the documents hold no answer; then `answer` is "Bu sual üzrə rəsmi sənədlərdə məlumat tapmadım." and `sources` is empty. The numbers in `[n]` match `sources[].n`. If Ollama is down or `CHAT_DOCS` is not set, the reply is 503 with an Azerbaijani `detail`. The first question builds the search index (about 20 s); later answers take a few seconds.
+
+Set `CHAT_DOCS` to the document folders, separated by `:`, and `CHAT_MODEL` to the Ollama model. The organizers' documents may only be used inside the hackathon, so they stay out of git.
 
 `GET /health` returns `{"status": "ok", "model_version": "...", "llm": "up" | "down"}`.
 
