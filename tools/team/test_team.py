@@ -218,7 +218,8 @@ class MatchTest(unittest.TestCase):
                   ev("IssueCommentEvent", {"action": "created", "issue": {"number": 4}, "comment": {"html_url": "https://x/c/1"}}, "YunisSadig"),
                   ev("IssuesEvent", {"action": "labeled", "label": {"name": "status:blocked"}, "issue": {"number": 9}}, "YunisSadig"),
                   ev("IssuesEvent", {"action": "labeled", "label": {"name": "owner:yunis"}, "issue": {"number": 9}}),
-                  ev("IssuesEvent", {"action": "opened", "issue": {"number": 12, "title": "new"}})]
+                  ev("IssuesEvent", {"action": "opened", "issue": {"number": 12, "title": "new"}}),
+                  ev("PullRequestEvent", {"action": "merged", "number": 7, "pull_request": {"number": 7}})]
         have, missing = updates.compare(events, rows, now)
         self.assertEqual([k for k, _ in missing], ["issue:12:opened"])
         r = updates.backfill_row(missing[0][1], "https://github.com/o/r")
