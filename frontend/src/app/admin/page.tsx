@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { useShell } from "@/components/Shell";
 import { api, fmtDate, fmtClock, type AppSettings, type Department, type LogEvent, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
-import { deptIcon, ink, tint } from "@/lib/ui";
+import { countdown, deptIcon, ink, tint } from "@/lib/ui";
 
 type Tab = "settings" | "departments" | "log" | "analytics";
 const TABS: [Tab, string][] = [["settings", "Tənzimləmələr"], ["departments", "Şöbələr"], ["log", "Jurnal"], ["analytics", "Analiz"]];
@@ -165,8 +165,11 @@ function LogTab() {
 function AnalyticsTab() {
   const [period, setPeriod] = useState<"7d" | "30d">("30d");
   const [stats, setStats] = useState<Stats | null>(null);
+  const [failed, setFailed] = useState(false);
   const [depts, setDepts] = useState<Department[]>([]);
-  useEffect(() => { api.stats(period).then(setStats).catch(() => {}); }, [period]);
+  useEffect(() => {
+    api.stats(period).then((s) => { setStats(s); setFailed(false); }).catch(() => setFailed(true));
+  }, [period]);
   useEffect(() => { api.departments().then(setDepts).catch(() => {}); }, []);
 
   const pct = (x: number | null | undefined) => (x === null || x === undefined ? "—" : `${Math.round(x * 100)}%`);
@@ -182,9 +185,11 @@ function AnalyticsTab() {
           ))}
         </Glide>
       </div>
-      <div className="kpis">
+      {failed && <div className="warn-box" role="alert">Statistika serverdən gəlmədi. Server işə düşəndən sonra səhifəni yeniləyin.</div>}
+      <div className="kpis kpis-5">
         <div className="kpi"><span className="kpi-label">Daxil olan</span><span className="kpi-value">{stats?.period_total ?? "—"}</span><span className="kpi-sub">seçilmiş dövrdə</span></div>
         <div className="kpi kpi-ok"><span className="kpi-label">Avtomatik pay</span><span className="kpi-value">{pct(stats?.auto_share)}</span><span className="kpi-sub">yoxlamasız göndərilən</span></div>
+        <div className="kpi kpi-warn"><span className="kpi-label">Yoxlamaya düşən</span><span className="kpi-value">{pct(stats?.auto_share === null || stats?.auto_share === undefined ? null : 1 - stats.auto_share)}</span><span className="kpi-sub">kargüzarın baxdığı pay</span></div>
         <div className="kpi"><span className="kpi-label">AI dəqiqliyi</span><span className="kpi-value">{pct(stats?.human_accuracy)}</span><span className="kpi-sub">kargüzarın təsdiqinə görə</span></div>
         <div className="kpi"><span className="kpi-label">Orta emal vaxtı</span><span className="kpi-value">{stats?.avg_latency_ms ? `${(stats.avg_latency_ms / 1000).toFixed(1)} s` : "—"}</span><span className="kpi-sub">bir sənəd üçün</span></div>
       </div>
@@ -219,6 +224,25 @@ function AnalyticsTab() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section className="card admin-card">
+          <div className="label">Son tarixi keçən və yaxınlaşan</div>
+          {stats?.near_deadline.length ? (
+            <ul className="recent">
+              {stats.near_deadline.map((d) => {
+                const cd = countdown(d.deadline!);
+                return (
+                  <li key={d.id}>
+                    <Link href={`/documents/${d.id}`}>
+                      <span className="trunc">{d.intake_number} · {d.title}</span>
+                      <span className={`cd cd-${cd.level}`}><span className="cd-main">{cd.main}</span></span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="muted" style={{ margin: 0, fontSize: 13 }}>{stats ? "Növbəti 3 gündə son tarixi olan açıq sənəd yoxdur." : "Yüklənir…"}</p>}
         </section>
 
         <section className="card admin-card">

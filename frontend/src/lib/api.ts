@@ -68,6 +68,7 @@ export type Stats = {
   human_accuracy: number | null;
   avg_latency_ms: number | null;
   by_day: { date: string; ai?: number; human?: number; open?: number }[];
+  near_deadline: Doc[];
 };
 export type LogEvent = { id: number; document_id: number; intake_number: string; title: string | null; time: string; actor: string; text: string };
 export type AppSettings = { auto_route_threshold: number; model_name: string; votes_k: number };
