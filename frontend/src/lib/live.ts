@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { WS_URL, type Doc } from "./api";
+import { authToken, WS_URL, type Doc } from "./api";
 
 export type LiveEvent =
   | { type: "document_received"; document: Doc }
@@ -33,7 +33,12 @@ export function useLive(onEvent: (e: LiveEvent) => void) {
     let retry: ReturnType<typeof setTimeout>;
     let ping: ReturnType<typeof setInterval>;
     const connect = () => {
-      ws = new WebSocket(WS_URL);
+      const token = authToken();
+      if (!token) {
+        retry = setTimeout(connect, 2000);
+        return;
+      }
+      ws = new WebSocket(`${WS_URL}?token=${encodeURIComponent(token)}`);
       ws.onmessage = (m) => {
         try {
           handler.current(JSON.parse(m.data));

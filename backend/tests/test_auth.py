@@ -88,7 +88,7 @@ def main():
     assert c.patch(f"/admin/users/{admin_id}", json={"is_active": False}, headers=admin_h).status_code == 400
     assert c.patch(f"/admin/users/{admin_id}", json={"role": "clerk", "unit": "X"}, headers=admin_h).status_code == 400
 
-    dept = c.get("/departments").json()[0]
+    dept = c.get("/departments", headers=admin_h).json()[0]
     first, *rest = dept["executors"]
     kept = [{"id": e["id"], "name": e["name"], "title": e["title"]} for e in rest]
     body = {"name": dept["name"] + " şöbəsi", "executors": [
@@ -100,7 +100,7 @@ def main():
     out = r.json()
     assert out["name"] == body["name"]
     assert [e["name"] for e in out["executors"]] == [first["name"] + " (müdir)", *(e["name"] for e in rest), "Yeni İcraçı"]
-    other = c.get("/departments").json()[1]["name"]
+    other = c.get("/departments", headers=admin_h).json()[1]["name"]
     assert c.patch(f"/departments/{dept['id']}", json={"name": other}, headers=admin_h).status_code == 400
 
     without_new = [{"id": e["id"], "name": e["name"]} for e in out["executors"][:-1]]
@@ -114,7 +114,7 @@ def main():
     db.commit()
     db.close()
     assert c.patch(f"/departments/{dept['id']}", json={"executors": without_new[1:]}, headers=admin_h).status_code == 400
-    assert len(c.get("/departments").json()[0]["executors"]) == len(without_new)
+    assert len(c.get("/departments", headers=admin_h).json()[0]["executors"]) == len(without_new)
 
     print("auth tests ok")
 

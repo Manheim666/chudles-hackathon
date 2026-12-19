@@ -53,6 +53,7 @@ export type Doc = {
   is_sample: boolean;
   original_filename: string | null;
   has_file: boolean;
+  file_url?: string | null;
   decision: Decision | null;
   assignment: AssignmentT | null;
   corrected: boolean;
@@ -104,6 +105,7 @@ export const OFFLINE = "Serverə qoşulmaq olmadı. Bir az sonra yenidən cəhd 
 
 let auth: { token: () => string | null; onExpired: () => void } = { token: () => null, onExpired: () => {} };
 export const configureAuth = (next: typeof auth) => { auth = next; };
+export const authToken = () => auth.token();
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const token = auth.token();
@@ -161,7 +163,7 @@ export const api = {
     return req<Doc[]>(`/documents?${qs}`);
   },
   document: (id: number) => req<Doc>(`/documents/${id}`),
-  fileUrl: (id: number) => `${API}/documents/${id}/file`,
+  fileUrl: (d: { file_url?: string | null }) => (d.file_url ? API + d.file_url : ""),
   upload: (fd: FormData) => req<{ id: number; intake_number: string }>("/documents", { method: "POST", body: fd })
     .catch((e) => { throw e instanceof ApiError && e.status === 413 ? new ApiError(413, TOO_BIG) : e; }),
   approve: (id: number, body: { department_id: number; executor_id: number | null; derkenar_text: string }) =>

@@ -8,13 +8,13 @@ const pages = ["/login", "/send", "/", "/upload", "/admin", "/documents/first"];
 
 for (const path of pages) {
   test(`phone width: ${path} does not scroll sideways`, async ({ page, request }) => {
+    const session = await (await request.post(`${API}/auth/login`, { data: { username: "admin", password: "admin" } })).json();
     if (path !== "/login" && path !== "/send") {
-      const session = await (await request.post(`${API}/auth/login`, { data: { username: "admin", password: "admin" } })).json();
       await page.addInitScript((s) => localStorage.setItem("session", JSON.stringify(s)), session);
     }
     let target = path;
     if (path === "/documents/first") {
-      const docs = await (await request.get(`${API}/documents`)).json();
+      const docs = await (await request.get(`${API}/documents`, { headers: { Authorization: `Bearer ${session.token}` } })).json();
       target = `/documents/${docs[0].id}`;
     }
     await page.goto(target);

@@ -1,6 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 const API = "http://localhost:8001";
+
+async function staff(request: APIRequestContext) {
+  const session = await (await request.post(`${API}/auth/login`, { data: { username: "admin", password: "admin" } })).json();
+  return { Authorization: `Bearer ${session.token}` };
+}
 
 async function fillComplaint(page: Page, topic: string) {
   await page.goto("/send");
@@ -74,24 +79,43 @@ test("pasted letter is queued and lands in review when the model is down", async
   await page.getByLabel("Məktubun mətni").fill(`${marker}\nYataqxanada istilik yoxdur, təcili baxın.`);
   await page.getByRole("button", { name: "Əlavə et" }).click();
   await expect.poll(async () => {
-    const docs = await (await request.get(`${API}/documents`, { params: { q: marker } })).json();
+    const docs = await (await request.get(`${API}/documents`, { params: { q: marker }, headers: await staff(request) })).json();
     return docs[0]?.status;
   }, { timeout: 20_000 }).toBe("pending_review");
 });
 
 test("clerk sends a waiting letter to a department and takes it back", async ({ page, request }) => {
-  const waiting = (await (await request.get(`${API}/documents`, { params: { tab: "review" } })).json())
+  const waiting = (await (await request.get(`${API}/documents`, { params: { tab: "review" }, headers: await staff(request) })).json())
     .find((d: { status: string; decision: unknown }) => d.status === "pending_review" && d.decision);
   await login(page, "umumi", "umumi123");
   await page.goto(`/documents/${waiting.id}`);
   const send = page.getByRole("button", { name: /^Göndər:/ });
   await expect(send).toBeEnabled();
   await send.click();
-  await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`)).json()).status).toBe("sent");
+  await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`, { headers: await staff(request) })).json()).status).toBe("sent");
 
   await page.goto(`/documents/${waiting.id}`);
   await page.getByRole("button", { name: "Səhvdir? Geri qaytar" }).click();
-  await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`)).json()).status).toBe("pending_review");
+  await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`, { headers: await staff(request) })).json()).status).toBe("pending_review");
+});
+
+test("files chosen on the upload page are sent and processed", async ({ page, request }) => {
+  await login(page, "umumi", "umumi123");
+  await page.getByLabel("Əsas menyu").getByRole("link", { name: "Yeni sənəd" }).click();
+  const name = `e2e-${Date.now()}`;
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Fayl seç" }).click();
+  await (await chooser).setFiles([
+    { name: `${name}-1.txt`, mimeType: "text/plain", buffer: Buffer.from("Hörmətli rektor, dərs cədvəli haqqında məlumat verməyinizi xahiş edirəm.") },
+    { name: `${name}-2.txt`, mimeType: "text/plain", buffer: Buffer.from("Yataqxanada istilik sistemi işləmir, təcili baxın.") },
+  ]);
+  await expect(page.getByText(`${name}-1.txt`)).toBeVisible();
+  await expect(page.getByText(`${name}-2.txt`)).toBeVisible();
+  await expect(page.getByText("Əlavə olunmadı")).toHaveCount(0);
+  await expect.poll(async () => {
+    const docs = await (await request.get(`${API}/documents`, { params: { q: name }, headers: await staff(request) })).json();
+    return docs.filter((d: { status: string }) => d.status !== "processing").length;
+  }, { timeout: 20_000 }).toBe(2);
 });
 
 test("sign out returns to login", async ({ page }) => {
@@ -112,6 +136,6 @@ test("student request form checks fields, then sends", async ({ page, request })
   await fillComplaint(page, topic);
   await page.getByRole("button", { name: "Göndər", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Müraciətiniz qəbul edildi" })).toBeVisible();
-  const docs = await (await request.get(`${API}/documents`, { params: { q: topic } })).json();
+  const docs = await (await request.get(`${API}/documents`, { params: { q: topic }, headers: await staff(request) })).json();
   expect(docs).toHaveLength(1);
 });
