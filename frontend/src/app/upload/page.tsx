@@ -72,6 +72,33 @@ export default function UploadPage() {
     }
   };
 
+  const dropRef = useRef(sendFiles);
+  useEffect(() => { dropRef.current = sendFiles; });
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    let depth = 0;
+    const enter = (e: DragEvent) => { if (hasFiles(e)) { depth++; setOver(true); } };
+    const leave = (e: DragEvent) => { if (hasFiles(e) && --depth <= 0) { depth = 0; setOver(false); } };
+    const over = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setOver(false);
+      dropRef.current(e.dataTransfer?.files ?? null);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
+
   const sendText = () => {
     if (!paste.trim()) return;
     setErr("");
@@ -94,12 +121,9 @@ export default function UploadPage() {
       <div className="upload-main">
       <div
         className={`drop ${over ? "over" : ""}`}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); sendFiles(e.dataTransfer.files); }}
       >
         <span className="drop-icon"><Icon name="upload" size={26} /></span>
-        <div className="drop-title">Faylı bura atın</div>
+        <div className="drop-title">Faylı səhifənin istənilən yerinə atın</div>
         <div className="muted">PDF, Word, şəkil və ya e-poçt faylı · ən çox {MAX_UPLOAD_MB}&nbsp;MB</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginTop: 6 }}>
           <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>Fayl seç</button>

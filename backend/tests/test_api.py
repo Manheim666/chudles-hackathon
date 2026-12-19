@@ -461,6 +461,12 @@ def test_chat(c: TestClient):
     fake_ml.reply["status"] = 200
     assert r.status_code == 503 and r.json()["detail"] == "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın."
 
+    preparing = "Çatbot sənədləri hazırlayır. Bir neçə dəqiqə sonra yenidən yoxlayın."
+    fake_ml.reply["status"], fake_ml.reply["chat"] = 503, {"detail": preparing}
+    r = c.post("/chat", json=question)
+    fake_ml.reply["status"], fake_ml.reply["chat"] = 200, answer
+    assert r.status_code == 503 and r.json()["detail"] == preparing, r.text
+
     chat.QUESTIONS_PER_MINUTE = 20
     chat._asked_at.clear()
     codes = [c.post("/chat", json=question).status_code for _ in range(21)]
