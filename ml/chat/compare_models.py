@@ -25,7 +25,7 @@ def main():
     questions_path, out, split = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     models, folders = sys.argv[4].split(","), [Path(f) for f in sys.argv[5:]]
     questions = [q for q in json.loads(questions_path.read_text(encoding="utf-8")) if q["split"] == split]
-    index = build_index(folders)
+    index = build_index(folders, folders[0].parent / "index_cache.json")
     inside = [q for q in questions if q["kind"] != "out_of_scope"]
     hits = sum(any(c["document"] in q["documents"] for c in retrieve(index, q["question"])) for q in inside)
     report = [f"{len(index)} chunks; retrieval: a right document is in the top 5 for {hits}/{len(inside)} {split} questions", "",
