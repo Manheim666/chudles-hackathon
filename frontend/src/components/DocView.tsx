@@ -157,7 +157,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
       });
   };
 
-  const top = dec?.scores[0];
   const optionNames = (dec?.scores ?? []).slice(0, 3).map((s) => s.department);
   if (dept && !optionNames.includes(dept.name)) optionNames.push(dept.name);
   const others = departments.filter((d) => d.is_active && !optionNames.includes(d.name));
@@ -220,8 +219,8 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
           {!doc.is_sample && <> <button className="link-btn" disabled={busy} onClick={reprocess}>Yenidən cəhd et</button></>}
         </div>
       ) : (
-        <p className={`decide-hint ${top && top.share < 1 ? "warn" : ""}`}>
-          {top && top.share < 1 ? "AI tam əmin deyil — yoxlayın." : "AI bu şöbəni təklif edir."}
+        <p className={`decide-hint ${doc.status === "pending_review" ? "warn" : ""}`}>
+          {doc.status === "pending_review" ? "AI tam əmin deyil — yoxlayın." : "AI bu şöbəni təklif edir."}
         </p>
       )}
 

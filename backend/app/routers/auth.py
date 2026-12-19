@@ -23,8 +23,8 @@ DEMO_ACCOUNTS = [
     {"username": "umumi", "password": "umumi123", "name": "Kargüzar Ümumi", "role": "clerk", "unit": "Ümumi şöbə"},
     {"username": "filologiya", "password": "filol123", "name": "Kargüzar Filologiya", "role": "clerk", "unit": "Filologiya fakültəsi"},
     {"username": "mexriyaz", "password": "mexri123", "name": "Kargüzar Mexanika", "role": "clerk", "unit": "Mexanika-riyaziyyat fakültəsi"},
-    {"username": "maliyye", "password": "maliy123", "name": "Kargüzar Maliyyə", "role": "clerk", "unit": "Maliyyə"},
-    {"username": "telebe", "password": "teleb123", "name": "Kargüzar Tələbə", "role": "clerk", "unit": "Tələbə işləri"},
+    {"username": "maliyye", "password": "maliy123", "name": "Kargüzar Maliyyə", "role": "clerk", "unit": "Maliyyə departamenti"},
+    {"username": "telebe", "password": "teleb123", "name": "Kargüzar Tədris", "role": "clerk", "unit": "Tədris şöbəsi"},
 ]
 
 PBKDF2_ROUNDS = 200_000

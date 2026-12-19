@@ -13,7 +13,8 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+import yaml
+from sqlalchemy import inspect, select
 
 from .config import settings
 from .db import Base, SessionLocal, engine
@@ -21,35 +22,29 @@ from .models import Assignment, AuditEvent, Correction, Department, Document, Ex
 
 ASSETS = Path(__file__).parent / "seed_assets"
 
-# One distinct hue per department so tables and charts read at a glance (no yellow: it clashes with the navy UI).
-DEPARTMENTS = [
-    ("Maliyyə", "büdcə, smeta, maliyyələşmə, qrantların maliyyə tərəfi, vergi, xərclərin planlaşdırılması",
-     "büdcə, smeta, maliyyələşmə, vergi", "Orxan Əliyev", "#1E5A9C",
-     [("Səbinə Quliyeva", "baş mütəxəssis"), ("Orxan Əliyev", "iqtisadçı")]),
-    ("Tələbə işləri", "tələbə ərizələri, akademik məzuniyyət, yataqxanada yerləşmə, təqaüd, tələbə şikayətləri",
-     "tələbə, yataqxana, təqaüd, məzuniyyət", "Aynur Həsənli", "#A8326A",
-     [("Aynur Həsənli", "metodist")]),
-    ("Elmi işlər", "elmi layihələr, qrant müsabiqələri, konfranslar, elmi əməkdaşlıq, nəşrlər, doktorantura",
-     "elmi, tədqiqat, konfrans, qrant", "Tural Səfərov", "#5B3FA0",
-     [("Tural Səfərov", "elmi katib")]),
-    ("Mühasibatlıq", "hesab-fakturalar, ödənişlər, əmək haqqı, bank köçürmələri, təhvil-təslim aktları",
-     "hesab-faktura, ödəniş, köçürmə, akt", "Kamran Nəsirov", "#0F6E75",
-     [("Kamran Nəsirov", "mühasib")]),
-    ("Kadrlar", "işə qəbul, işdən azad olma, ezamiyyət, əməkdaşların məzuniyyəti, iş stajı arayışları, əmrlər",
-     "işə qəbul, ezamiyyət, staj, arayış", "Günay Kərimova", "#2F7030",
-     [("Günay Kərimova", "kadr mütəxəssisi")]),
-    ("Təsərrüfat", "binaların təmiri, istilik, su, elektrik, avadanlıq təmiri, təchizat, təmizlik, enerji",
-     "təmir, istilik, avadanlıq, enerji", "Rəşad Quliyev", "#A04A12",
-     [("Elçin Babayev", "mühəndis"), ("Rəşad Quliyev", "təsərrüfat müdiri")]),
-    ("Tədris hissəsi", "dərs cədvəli, tədris planları, imtahan sessiyası, auditoriyalar, təcrübə proqramları",
-     "cədvəl, imtahan, tədris planı, auditoriya", "Fərid Abbasov", "#7A5A12",
-     [("Fərid Abbasov", "dispetçer")]),
-]
+TAXONOMY = Path(__file__).resolve().parents[2] / "taxonomy.yaml"
 
-M, TI, E, MU, K, T, TH = "Maliyyə", "Tələbə işləri", "Elmi işlər", "Mühasibatlıq", "Kadrlar", "Təsərrüfat", "Tədris hissəsi"
+STAFF = {
+    "KADRLAR": ("işə qəbul, ezamiyyət, staj, arayış", "Günay Kərimova", "#2F7030",
+                [("Günay Kərimova", "kadr mütəxəssisi")]),
+    "TEDRIS": ("cədvəl, imtahan, tədris planı, tələbə, təqaüd", "Fərid Abbasov", "#7A5A12",
+               [("Fərid Abbasov", "dispetçer"), ("Aynur Həsənli", "metodist")]),
+    "QEBUL": ("qəbul, bakalavr, magistratura, attestat", "Lalə Məmmədova", "#0F6E75",
+              [("Lalə Məmmədova", "komissiyanın katibi")]),
+    "UMUMI": ("sorğu, təklif, dəvət, təmir, təsərrüfat", "Rəşad Quliyev", "#A04A12",
+              [("Elçin Babayev", "mühəndis"), ("Rəşad Quliyev", "təsərrüfat müdiri")]),
+    "BEYNELXALQ": ("mübadilə, xarici, beynəlxalq, konfrans", "Nicat Rzayev", "#A8326A",
+                   [("Nicat Rzayev", "beynəlxalq əlaqələr üzrə mütəxəssis")]),
+    "ELM": ("elmi, tədqiqat, dissertasiya, qrant", "Tural Səfərov", "#5B3FA0",
+            [("Tural Səfərov", "elmi katib")]),
+    "MALIYYE": ("büdcə, ödəniş, köçürmə, hesab-faktura", "Orxan Əliyev", "#1E5A9C",
+                [("Səbinə Quliyeva", "baş mütəxəssis"), ("Orxan Əliyev", "iqtisadçı"), ("Kamran Nəsirov", "mühasib")]),
+}
+
+M, TI, E, MU, K, T, TH = "MALIYYE", "TEDRIS", "ELM", "MALIYYE", "KADRLAR", "UMUMI", "TEDRIS"
 
 # day: days ago (0 = today). at: "HH:MM" for earlier days, or minutes ago for today.
-# status: pending_review | routed (AI, 5 of 5 votes) | sent (clerk). final: department the clerk chose instead.
+# status: pending_review | routed (AI) | sent (clerk). final: department the clerk chose instead.
 SAMPLES = [
     # ---- six days ago ----
     dict(day=6, at="10:30", sender="Tələbə Həmkarlar Komitəsi", type="Müraciət", title="Yataqxanada internet bağlantısının yaxşılaşdırılması",
@@ -121,7 +116,7 @@ SAMPLES = [
          text="Təsərrüfat şöbəsinə\n\nLaboratoriya korpusunun dam örtüyünün təmiri işləri başa çatmışdır. "
               "Görülmüş işlər üzrə təhvil-təslim aktı imzalanmaq üçün əlavə olunur.\n\nLayihə rəhbəri",
          ev=["dam örtüyünün təmiri", "təhvil-təslim aktı"],
-         votes=[T, MU, T, T, T], status="sent", exe=1, derk="R. Quliyev — görülmüş işləri yerində yoxlayıb aktı imzalayın."),
+         votes=[T, MU, T, T, T], status="sent", derk="R. Quliyev — görülmüş işləri yerində yoxlayıb aktı imzalayın."),
     dict(day=3, at="16:30", sender="Beynəlxalq əlaqələr şöbəsi", type="Daxili məktub", title="Mübadilə proqramı üzrə tələbələrin siyahısı",
          urg="Orta", dl=6, src="eds", out="BƏ-77",
          text="Tələbə işləri şöbəsinə\n\nYaz semestri üzrə tələbə mübadiləsi proqramına seçilmiş 12 tələbənin siyahısı əlavə olunur. "
@@ -134,7 +129,7 @@ SAMPLES = [
          text="Universitetin rektoruna\n\nHimayəçilər Şurası istedadlı tələbələr üçün təqaüd fonduna 25 000 manat ianə etməyi qərara almışdır. "
               "Vəsaitin köçürülməsi üçün bank rekvizitlərinin göndərilməsini xahiş edirik.\n\nŞuranın sədri",
          ev=["təqaüd fonduna 25 000 manat ianə", "bank rekvizitlərinin"],
-         votes=[M, M, M, M, TI], status="sent", exe=1, derk="O. Əliyev — ianənin qəbulu üçün rekvizitləri hazırlayıb Şuraya göndərin."),
+         votes=[M, M, M, M, TI], status="sent", derk="O. Əliyev — ianənin qəbulu üçün rekvizitləri hazırlayıb Şuraya göndərin."),
     dict(day=2, at="12:00", sender="Kimya fakültəsinin dekanlığı", type="Təqdimat", title="Müəllimlərin ixtisasartırma kursuna göndərilməsi",
          urg="Orta", dl=11, src="eds", out="KF-56",
          text="Kadrlar şöbəsinə\n\nFakültənin beş müəlliminin yanvar ayında keçiriləcək ixtisasartırma kursuna göndərilməsi təqdim olunur. "
@@ -173,7 +168,7 @@ SAMPLES = [
          text="Universitetin təsərrüfat şöbəsinə\n\nŞəbəkədə təmir işləri ilə əlaqədar sabah saat 10:00-dan 16:00-dək tədris korpuslarında "
               "su verilməsi dayandırılacaq. Ehtiyat su çənlərinin hazır vəziyyətə gətirilməsi tövsiyə olunur.\n\nDispetçer xidməti",
          ev=["su verilməsi dayandırılacaq", "Ehtiyat su çənlərinin"],
-         votes=[T] * 5, status="routed", exe=1, derk="R. Quliyev — ehtiyat su çənlərini yoxlayıb korpuslara məlumat verin."),
+         votes=[T] * 5, status="routed", derk="R. Quliyev — ehtiyat su çənlərini yoxlayıb korpuslara məlumat verin."),
     dict(day=1, at="13:25", sender="Samir Rzayev", type="Ərizə", title="Ezamiyyət xərclərinin ödənilməsi",
          urg="Orta", dl=5, src="upload", out=None,
          text="Kadrlar şöbəsinə\n\nNoyabr ayında Gəncə şəhərinə elmi konfransa ezamiyyətə göndərilmişəm. "
@@ -269,8 +264,25 @@ def _copy_asset(name: str) -> str | None:
     return str(dst)
 
 
+def _schema_outdated() -> bool:
+    existing = inspect(engine)
+    tables = set(existing.get_table_names())
+    return any(
+        t.name in tables and not {c.name for c in t.columns} <= {c["name"] for c in existing.get_columns(t.name)}
+        for t in Base.metadata.sorted_tables
+    )
+
+
+def taxonomy_departments() -> list[dict]:
+    return yaml.safe_load(TAXONOMY.read_text(encoding="utf-8"))["departments"]
+
+
+def _executor(dept: Department, derkenar: str) -> Executor:
+    return next((e for e in dept.executors if e.name.split()[-1] in derkenar), dept.executors[0])
+
+
 def seed(reset: bool = False) -> None:
-    if reset:
+    if reset or _schema_outdated():
         Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
@@ -278,11 +290,12 @@ def seed(reset: bool = False) -> None:
         if db.scalar(select(Department.id).limit(1)):
             return
         by_name: dict[str, Department] = {}
-        for name, desc, kw, head, color, execs in DEPARTMENTS:
-            d = Department(name=name, description=desc, keywords=kw, head=head, color=color)
-            d.executors = [Executor(name=n, title=t) for n, t in execs]
+        for t in taxonomy_departments():
+            kw, head, color, execs = STAFF[t["code"]]
+            d = Department(code=t["code"], name=t["name"], description=t["description"], keywords=kw, head=head, color=color)
+            d.executors = [Executor(name=n, title=tt) for n, tt in execs]
             db.add(d)
-            by_name[name] = d
+            by_name[t["code"]] = d
         db.flush()
 
         now = datetime.now()
@@ -303,15 +316,15 @@ def seed(reset: bool = False) -> None:
             votes = s["votes"]
             top = max(set(votes), key=votes.count)
             dept = by_name[top]
-            shares = {n: votes.count(n) / len(votes) for n in set(votes)}
+            shares = {by_name[n].name: votes.count(n) / len(votes) for n in set(votes)}
             db.add(RoutingDecision(
-                document_id=doc.id, suggested_department_id=dept.id, confidence=shares[top],
-                per_department_scores=shares, votes=votes, evidence=s["ev"], derkenar_draft=s["derk"],
+                document_id=doc.id, suggested_department_id=dept.id, confidence=shares[dept.name],
+                per_department_scores=shares, votes=[], source="classifier", evidence=s["ev"], derkenar_draft=s["derk"],
                 model_name="nümunə (seed)", latency_ms=0, created_at=received,
             ))
             db.add(AuditEvent(document_id=doc.id, actor="Sistem", text="Nümunə sənəd (seed) əlavə edildi", time=received))
             if s["status"] == "routed":
-                db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=dept.executors[s.get("exe", 0)].id,
+                db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=_executor(dept, s["derk"]).id,
                                   derkenar_text=s["derk"], decided_by="ai", decided_at=received + timedelta(minutes=1)))
                 db.add(AuditEvent(document_id=doc.id, actor="AI", text=f"Avtomatik yönləndirildi: {dept.name} (nümunə)",
                                   time=received + timedelta(minutes=1)))
@@ -322,7 +335,7 @@ def seed(reset: bool = False) -> None:
                     db.add(Correction(document_id=doc.id, from_department_id=dept.id, to_department_id=final.id,
                                       document_text=s["text"], user="Kargüzar", created_at=when))
                     db.add(AuditEvent(document_id=doc.id, actor="Kargüzar", text=f"Şöbə dəyişdirildi: {dept.name} → {final.name}", time=when))
-                exe = final.executors[s.get("exe", 0) if final.id == dept.id else 0]
+                exe = _executor(final, s.get("final_derk", s["derk"]))
                 db.add(Assignment(document_id=doc.id, department_id=final.id, executor_id=exe.id,
                                   derkenar_text=s.get("final_derk", s["derk"]), decided_by="user", decided_at=when))
                 db.add(AuditEvent(document_id=doc.id, actor="Kargüzar", text=f"Təsdiqləndi və {final.name} şöbəsinə göndərildi", time=when))

@@ -15,13 +15,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from app.config import settings
 
 RULES = [
-    ("Maliyyə", ["qrant", "maliyyə", "büdcə", "ödəniş"]),
-    ("Tələbə işləri", ["tələbə", "yataqxana", "təqaüd"]),
-    ("Təsərrüfat", ["təmir", "istilik", "dam", "su "]),
-    ("Kadrlar", ["işə qəbul", "məzuniyyət", "əmək"]),
-    ("Mühasibatlıq", ["hesab-faktura", "faktura", "akt"]),
-    ("Elmi işlər", ["konfrans", "elmi", "məqalə"]),
-    ("Tədris hissəsi", ["dərs", "cədvəl", "imtahan"]),
+    ("Maliyyə departamenti", ["qrant", "maliyyə", "büdcə", "ödəniş"]),
+    ("Tədris şöbəsi", ["tələbə", "yataqxana", "təqaüd"]),
+    ("Ümumi şöbə", ["təmir", "istilik", "dam", "su "]),
+    ("İnsan resursları şöbəsi", ["işə qəbul", "məzuniyyət", "əmək"]),
+    ("Maliyyə departamenti", ["hesab-faktura", "faktura", "akt"]),
+    ("Elm şöbəsi", ["konfrans", "elmi", "məqalə"]),
+    ("Tədris şöbəsi", ["dərs", "cədvəl", "imtahan"]),
 ]
 
 

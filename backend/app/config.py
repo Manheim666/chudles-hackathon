@@ -31,11 +31,9 @@ class Settings:
     database_url: str = os.getenv("DATABASE_URL", f"sqlite:///{(DATA_DIR / 'app.db').as_posix()}")
     ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
     model_name: str = os.getenv("MODEL_NAME", "gemma4:e4b")
-    votes_k: int = int(os.getenv("VOTES_K", "5"))
-    default_threshold: int = int(os.getenv("AUTO_ROUTE_THRESHOLD", "85"))
     ollama_timeout: float = float(os.getenv("OLLAMA_TIMEOUT", "240"))
     main_temperature: float = float(os.getenv("MAIN_TEMPERATURE", "0.1"))
-    vote_temperature: float = float(os.getenv("VOTE_TEMPERATURE", "0.7"))
+    ml_url: str = os.getenv("ML_URL", "http://localhost:8001").rstrip("/")
     upload_dir: Path = DATA_DIR / "uploads"
     imap_host: str = os.getenv("IMAP_HOST", "")
     imap_port: int = int(os.getenv("IMAP_PORT", "993"))

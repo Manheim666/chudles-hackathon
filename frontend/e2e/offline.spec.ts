@@ -42,8 +42,8 @@ test.describe("API unreachable: every page explains itself", () => {
     await apiDown(page);
     await page.goto("/admin");
     await page.getByRole("tab", { name: "Tənzimləmələr" }).click();
-    await expect(page.getByText("Hədd yüklənmədi")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Saxla" })).toBeDisabled();
+    await expect(page.getByText("Avtomatik yönləndirmə")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Saxla" })).toHaveCount(0);
   });
 
   test("upload", async ({ page }) => {

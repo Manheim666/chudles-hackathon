@@ -200,6 +200,11 @@ function DepartmentEditor({ dept, onClose, onSaved }: { dept: Department | null;
         <label className="st-field">Ad
           <input className="st-inp" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
+        {dept?.code && (
+          <label className="st-field">Kod <span className="field-note">taxonomy.yaml-dan gəlir, dəyişdirilmir</span>
+            <input className="st-inp" value={dept.code} readOnly aria-readonly="true" style={{ color: "var(--ink-3)", cursor: "default" }} />
+          </label>
+        )}
         <fieldset className="st-field modal-fieldset">
           <legend>Rəng</legend>
           <div className="swatches" role="radiogroup" aria-label="Rəng">
