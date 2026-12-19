@@ -11,6 +11,7 @@ from ..config import settings
 router = APIRouter(tags=["chat"])
 
 QUESTIONS_PER_MINUTE = 20
+CHAT_TIMEOUT_S = 150
 _asked_at: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -34,7 +35,7 @@ async def chat(body: ChatIn, request: Request):
     if _too_many(request.client.host if request.client else ""):
         raise HTTPException(429, "Çox sual göndərdiniz. Bir dəqiqə sonra yenidən yoxlayın.")
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=CHAT_TIMEOUT_S) as client:
             r = await client.post(f"{settings.ml_url}/chat", json={"question": body.question})
             r.raise_for_status()
             return r.json()
