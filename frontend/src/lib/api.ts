@@ -172,7 +172,7 @@ export const STEP_LABEL: Record<string, string> = {
   classify: "Uyğun şöbə seçilir",
   derkenar: "Tapşırıq mətni yazılır",
 };
-export const STEPS = ["ocr", "extract", "classify", "derkenar"];
+export const STEPS = ["ocr", "classify", "extract", "derkenar"];
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
 const WEEKDAYS = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
