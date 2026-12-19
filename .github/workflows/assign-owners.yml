@@ -1,0 +1,29 @@
+name: Assign issue owners
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign owners from owner labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          for pair in asif-habilov:Manheim666 ayhan:AyhanAghayev yunis:YunisSadig asif-hajizada:hajizadaa; do
+            label="owner:${pair%%:*}"
+            login="${pair##*:}"
+            for n in $(gh issue list --repo "$R" --state open --label "$label" --limit 200 --json number,assignees \
+                --jq ".[] | select([.assignees[].login] | index(\"$login\") | not) | .number"); do
+              gh issue edit "$n" --repo "$R" --add-assignee "$login" >/dev/null || echo "could not assign #$n to $login"
+            done
+          done
