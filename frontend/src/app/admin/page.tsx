@@ -126,12 +126,12 @@ function DepartmentsTab() {
   return (
     <>
       <div className="toolbar">
-        <button className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>+ Yeni şöbə</button>
+        <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="grid" size={16} />Yeni şöbə</button>
       </div>
       <section className="card">
         <div className="table-wrap">
           <table className="tbl">
-            <thead><tr><th scope="col">Şöbə</th><th scope="col">Rəhbər</th><th scope="col">İcraçılar</th><th scope="col">30 gün</th><th scope="col">Aktiv</th><th scope="col"><span className="sr-only">Əməliyyat</span></th></tr></thead>
+            <thead><tr><th scope="col" style={{ width: "28%" }}>Şöbə</th><th scope="col" style={{ width: "18%" }}>Rəhbər</th><th scope="col">İcraçılar</th><th scope="col" className="col-num">30 gün</th><th scope="col" className="col-check">Aktiv</th><th scope="col" className="col-act"><span className="sr-only">Əməliyyat</span></th></tr></thead>
             <tbody>
               {depts?.map((d) => (
                 <tr key={d.id} style={{ cursor: "pointer", opacity: d.is_active ? 1 : 0.55 }} onClick={() => setEditing(d)}>
@@ -143,9 +143,9 @@ function DepartmentsTab() {
                   </td>
                   <td data-label="Rəhbər">{d.head || "—"}</td>
                   <td data-label="İcraçılar" className="muted">{d.executors.map((e) => e.name).join(", ") || "—"}</td>
-                  <td data-label="30 gün" style={{ fontVariantNumeric: "tabular-nums" }}>{d.month_count}</td>
-                  <td data-label="Aktiv" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={d.is_active} onChange={() => toggle(d)} aria-label={`${d.name} aktivdir`} /></td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(d); }}>Redaktə</button></td>
+                  <td data-label="30 gün" className="col-num">{d.month_count}</td>
+                  <td data-label="Aktiv" className="col-check" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={d.is_active} onChange={() => toggle(d)} aria-label={`${d.name} aktivdir`} /></td>
+                  <td className="col-act"><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(d); }}>Redaktə</button></td>
                 </tr>
               ))}
             </tbody>
@@ -276,7 +276,7 @@ function UsersTab() {
       <section className="card">
         <div className="table-wrap">
           <table className="tbl">
-            <thead><tr><th scope="col">İstifadəçi adı</th><th scope="col">Ad</th><th scope="col">Rol</th><th scope="col">Şöbə</th><th scope="col">Aktiv</th><th scope="col"><span className="sr-only">Əməliyyat</span></th></tr></thead>
+            <thead><tr><th scope="col" style={{ width: "18%" }}>İstifadəçi adı</th><th scope="col" style={{ width: "22%" }}>Ad</th><th scope="col" style={{ width: "14%" }}>Rol</th><th scope="col">Şöbə</th><th scope="col" className="col-check">Aktiv</th><th scope="col" className="col-act"><span className="sr-only">Əməliyyat</span></th></tr></thead>
             <tbody>
               {users?.map((u) => (
                 <tr key={u.id} style={{ cursor: "pointer", opacity: u.is_active ? 1 : 0.55 }} onClick={() => setEditing(u)}>
@@ -284,8 +284,8 @@ function UsersTab() {
                   <td data-label="Ad">{u.name}</td>
                   <td data-label="Rol">{roleLabel(u.role)}</td>
                   <td data-label="Şöbə" className="muted">{u.unit || "—"}</td>
-                  <td data-label="Aktiv" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={u.is_active} disabled={u.username === me} onChange={() => toggle(u)} aria-label={`${u.username} aktivdir`} /></td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(u); }}>Redaktə</button></td>
+                  <td data-label="Aktiv" className="col-check" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={u.is_active} disabled={u.username === me} onChange={() => toggle(u)} aria-label={`${u.username} aktivdir`} /></td>
+                  <td className="col-act"><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(u); }}>Redaktə</button></td>
                 </tr>
               ))}
             </tbody>

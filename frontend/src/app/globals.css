@@ -9,7 +9,7 @@
   --field-hover: #b5bfcd;
   --ink: #101828;
   --ink-2: #475467;
-  --ink-3: #7d889b;
+  --ink-3: #5b6577;
   --line: #dbe1e9;
 
   --brand: #16407a;
@@ -130,6 +130,7 @@ kbd { font-family: inherit; font-size: 11px; line-height: 1; padding: 3px 6px; b
 .sidenav { display: flex; flex-direction: column; gap: 4px; }
 .sidenav a { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 14px; color: var(--ink-2); text-decoration: none; font-weight: 500; white-space: nowrap; transition: color 0.15s; }
 .sidenav a:hover { color: var(--ink); }
+.sidenav a svg { flex: none; }
 .sidenav a.active { color: var(--nav-on-ink); font-weight: 600; }
 .sidenav > .glide { background: var(--nav-on); border-radius: 14px; }
 .count { margin-left: auto; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 12px; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
@@ -209,6 +210,9 @@ kbd { font-family: inherit; font-size: 11px; line-height: 1; padding: 3px 6px; b
 
 .sel-col { width: 44px; padding-right: 0 !important; text-align: center; }
 .tbl .sel-col { padding-left: 16px; }
+.tbl .col-num { width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+.tbl .col-check { width: 80px; text-align: center; }
+.tbl .col-act { width: 112px; text-align: right; }
 .cbx { width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer; accent-color: var(--primary); }
 .tbl tbody tr.selected td { background: var(--primary-soft); }
 .tbl tbody tr.selected:hover td { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
@@ -501,7 +505,7 @@ details.history[open] { padding-bottom: 14px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: 1fr; align-content: start; }
   .side { top: 0; height: auto; margin: 0; border-radius: 0; flex-direction: row; align-items: center; gap: 10px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); box-shadow: none; }
   .logo { padding: 0; }
   .logo-text, .side-user, .search-btn span, .search-btn kbd, .nav-text { display: none; }
@@ -600,6 +604,8 @@ details.history[open] { padding-bottom: 14px; }
 
 /* ---------- LMS prototype (/lms): SEMS frame around the student request page ---------- */
 .lms { --lms-teal: #2f6b5f; --lms-ink: #24584d; --lms-mint: #eef8f5; --lms-gold: #b39a6b; --lms-line: #e6e6e6;
+  --bg: #f4f4f4; --surface: #ffffff; --surface-2: #f7f8f8; --surface-3: #eef0ef; --line: var(--lms-line); --field: #d6d9d8; --field-hover: #b9bebc;
+  --ink: #1f2522; --ink-2: #4a524e; --ink-3: #69706c; --paper: #ffffff; --paper-line: #e6e6e6; --paper-ink: #252a35; --mark: #d8eee7; --shadow: none; color-scheme: light;
   --primary: var(--lms-teal); --primary-dark: #24554b; --primary-soft: #e6f3ef;
   display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 18px; height: 100vh; overflow: hidden; padding: 14px; background: #f4f4f4; color: #1f2522; font-family: var(--display); }
 .lms-side { position: relative; height: 100%; background: #fff; border: 1px solid var(--lms-line); border-radius: 14px; padding: 14px 14px 20px; display: flex; flex-direction: column; overflow-y: auto; }
@@ -633,6 +639,7 @@ details.history[open] { padding-bottom: 14px; }
 .lms-bar b { flex: 1; font-size: 18px; }
 .lms-folder { display: flex; color: #4c8b7e; }
 .lms-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border: 1px solid #dcdcdc; border-radius: 10px; background: #fff; color: #333; }
+.lms-search:focus-within { border-color: var(--lms-teal); box-shadow: 0 0 0 3px var(--primary-soft); }
 .lms-search input { border: 0; outline: 0; font: inherit; width: 140px; background: none; }
 .lms-btn { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 1px solid #dcdcdc; border-radius: 10px; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .lms-row { display: flex; align-items: center; gap: 16px; padding: 14px 16px; background: #fff; border-radius: 12px; }
@@ -669,6 +676,7 @@ details.history[open] { padding-bottom: 14px; }
 .lms .st-preview { top: 0; max-height: calc(100vh - 132px); }
 /* A full sheet, as tall as the scroll area allows. */
 .lms .st-paper { aspect-ratio: auto; min-height: max(560px, calc(100vh - 190px)); }
+.st-profile svg { flex: none; }
 .st-profile { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); color: var(--ink-2); font-size: 13.5px; }
 @media (max-width: 900px) { .lms { grid-template-columns: 1fr; height: auto; overflow: visible; } .lms-side { height: auto; } .lms-body { overflow: visible; } .lms-collapse { display: none; } .lms-title { white-space: normal; font-size: 14px; } }
 .login-wrap { max-width: 440px; min-height: calc(100vh - 80px); justify-content: center; padding-bottom: 8vh; }
@@ -685,8 +693,10 @@ details.history[open] { padding-bottom: 14px; }
   .toolbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .toolbar .seg button { flex: none; }
   .kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app { grid-template-columns: minmax(0, 1fr); }
   .side { gap: 4px; padding: 10px; }
-  .sidenav a { padding: 0 8px; }
+  .sidenav a { padding: 0 6px; }
+  .side-foot { gap: 4px; }
 }
 .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .daybar { position: relative; outline: none; }
@@ -796,7 +806,8 @@ details.history[open] { padding-bottom: 14px; }
   .tbl .row-actions:empty { display: none; }
   .tbl-docs tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sel doc doc" "sel dept act" "sel due act" "sel status status"; column-gap: 0; row-gap: 8px; }
   .tbl-docs td + td { margin-top: 0; }
-  .tbl-docs .sel-col { grid-area: sel; padding: 4px 12px 0 0 !important; }
+  .tbl-docs .sel-col { grid-area: sel; min-width: 34px; padding: 4px 12px 0 0 !important; }
+  .tbl-docs .c-due:has(> .muted:only-child) { display: none; }
   .tbl-docs .c-doc { grid-area: doc; }
   .tbl-docs .c-dept { grid-area: dept; min-width: 0; }
   .tbl-docs .c-due { grid-area: due; padding-left: 34px; }

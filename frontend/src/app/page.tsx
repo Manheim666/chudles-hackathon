@@ -19,7 +19,7 @@ type SortKey = "received" | "deadline";
 const TABS: [Tab, string][] = [["review", "Gözləyənlər"], ["done", "Göndərilənlər"], ["all", "Hamısı"]];
 
 const approvable = (d: Doc) => d.status === "pending_review" && !!d.decision?.department;
-const senderOf = (d: Doc) => (d.sender && d.sender !== "null" ? d.sender : d.original_filename ?? "—");
+const senderOf = (d: Doc) => (d.sender && d.sender !== "null" ? d.sender : d.original_filename ?? "");
 
 const FILTER_KEY = "inbox-filter";
 function readFilter(): DocFilter {
@@ -413,8 +413,7 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
           <div className="cell-main">
             <a href={`/documents/${d.id}`} className="cell-title" title={d.title} onClick={(e) => { e.preventDefault(); onOpen(); }}>{d.title}</a>
             <div className="cell-sub">
-              <span className="trunc">{senderOf(d)}</span>
-              <span className="sep">·</span>
+              {senderOf(d) && <><span className="trunc">{senderOf(d)}</span><span className="sep">·</span></>}
               <span>{d.intake_number}</span>
               {d.urgency === "Təcili" && <span className="tag-urgent">Təcili</span>}
               {showSampleTag && d.is_sample && <span className="tag-sample">Nümunə</span>}
