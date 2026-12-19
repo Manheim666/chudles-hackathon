@@ -21,6 +21,7 @@ EXAMPLES = 4
 EXAMPLE_CHARS = 600
 LETTER_CHARS = 2000
 ZERO_SHOT_CHARS = 3000
+VISION_TOKENS = 160
 
 
 def departments():
@@ -47,7 +48,8 @@ def llm_prompt(letter, examples, depts):
     lines = "\n".join(f"{code}: {name}. {desc}" for code, name, desc in depts)
     task = f"Universitetə daxil olan məktubu düzgün şöbəyə yönləndir. Şöbələr:\n{lines}\n\n"
     if not letter:
-        return task + "Məktub şəkildədir. Onu oxu və yalnız şöbə kodunu JSON kimi qaytar."
+        return task + ("Məktub şəkildədir (əl yazısı ola bilər). Əvvəlcə məktubda nə xahiş edildiyini bir qısa cümlə ilə yaz "
+                       "(xahis), sonra şöbə kodunu seç. JSON qaytar.")
     if not examples:
         return task + f"Məktub:\n{letter[:ZERO_SHOT_CHARS]}\n\nYalnız şöbə kodunu JSON kimi qaytar."
     shown = "\n\n".join(f"Nümunə məktub:\n{text[:EXAMPLE_CHARS]}\nŞöbə: {label}" for text, label in examples)
@@ -57,12 +59,15 @@ def llm_prompt(letter, examples, depts):
 
 def ask_llm(letter, examples, depts=None, images=()):
     depts = depts or departments()
-    schema = {"type": "object", "properties": {"department": {"type": "string", "enum": [d[0] for d in depts]}},
-              "required": ["department"]}
+    department = {"department": {"type": "string", "enum": [d[0] for d in depts]}}
+    schema = {"type": "object", "properties": department, "required": ["department"]}
     body = {"model": LLM_MODEL, "prompt": llm_prompt(letter, examples, depts), "format": schema, "stream": False,
             "think": False, "logprobs": True, "keep_alive": KEEP_ALIVE, "options": {"temperature": 0}}
     if images:
+        schema["properties"] = {"xahis": {"type": "string"}, **department}
+        schema["required"] = ["xahis", "department"]
         body["images"] = list(images)
+        body["options"]["num_predict"] = VISION_TOKENS
     request = urllib.request.Request(OLLAMA, json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=LLM_TIMEOUT) as response:
         reply = json.loads(response.read())
@@ -71,7 +76,8 @@ def ask_llm(letter, examples, depts=None, images=()):
 
 
 def code_confidence(reply, code):
-    start, position = reply["response"].index(code), 0
+    text = reply["response"]
+    start, position = text.index(code, text.index('"department"') + len('"department"')), 0
     for token in reply["logprobs"]:
         position += len(token["token"])
         if position > start:

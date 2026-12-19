@@ -2,7 +2,9 @@ import sys, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from router import route, route_images, train
+import math
+
+from router import code_confidence, route, route_images, train
 
 TEXTS = ["məzuniyyət verilməsi xahiş edirəm"] * 6 + ["diplom arayış transkript"] * 6
 LABELS = ["KADRLAR"] * 6 + ["TEDRIS"] * 6
@@ -62,6 +64,15 @@ class RouteTest(unittest.TestCase):
 
         result = route_images(self.bundle, ["aW1n"], llm=down)
         self.assertEqual((result["label"], result["needs_review"], result["top_k"]), (None, True, []))
+
+
+class CodeConfidenceTest(unittest.TestCase):
+    def test_confidence_is_read_at_the_department_value(self):
+        tokens = ['{"', 'xahis', '":"', 'TEDRIS', ' arayış', '","', 'department', '":"', 'TEDRIS', '"}']
+        logprobs = [math.log(0.5)] * len(tokens)
+        logprobs[8] = math.log(0.97)
+        reply = {"response": "".join(tokens), "logprobs": [{"token": t, "logprob": l} for t, l in zip(tokens, logprobs)]}
+        self.assertAlmostEqual(code_confidence(reply, "TEDRIS"), 0.97)
 
 
 if __name__ == "__main__":
