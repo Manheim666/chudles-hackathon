@@ -122,6 +122,15 @@ def test_text_upload_falls_back_to_review(c: TestClient):
     print(f"ok  text upload: {doc['intake_number']} goes to review with an error when the model is down")
 
 
+def test_student_portal_source(c: TestClient):
+    r = c.post("/documents", data={"text": "Tələbə müraciəti: Arayış\n\nXahiş edirəm, mənə arayış verilsin.", "source": "lms"})
+    doc = wait_until_processed(c, r.json()["id"])
+    assert doc["source"] == "lms"
+    assert any(e["text"] == "Sənəd qəbul edildi (tələbə portalı)" for e in doc["events"]), doc["events"]
+    assert c.post("/documents", data={"text": "a" * 200_001, "source": "lms"}).status_code == 413
+    print("ok  student portal: source lms kept, intake event in Azerbaijani, text over 200 000 chars refused")
+
+
 def test_file_upload_and_download(c: TestClient):
     payload = "Dərs cədvəli haqqında məlumat".encode()
     r = c.post("/documents", files={"file": ("cədvəl.txt", payload, "text/plain")}, data={"source": "scanner"})

@@ -41,9 +41,11 @@ export function LiveReading({ doc, step: initialStep, departments }: { doc: Doc;
 
   return (
     <div className="live">
-      <div className={`live-paper ${text ? "" : "blank"}`} aria-label="Sənədin mətni">
+      <div className="live-paper-wrap">
         {reading && <span className="scan" aria-hidden="true" />}
-        {text ? <Typewriter key={text.length} text={text} evidence={evidence} /> : (step === "queued" ? "Növbə gözləyir…" : "Mətn oxunur…")}
+        <div className={`live-paper ${text ? "" : "blank"}`} aria-label="Sənədin mətni" tabIndex={text ? 0 : undefined}>
+          {text ? <Typewriter key={text.length} text={text} evidence={evidence} /> : (step === "queued" ? "Növbə gözləyir…" : "Mətn oxunur…")}
+        </div>
       </div>
 
       <div className="live-side">

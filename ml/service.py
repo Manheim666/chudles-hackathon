@@ -3,7 +3,7 @@ from pathlib import Path
 
 import joblib
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 ML = Path(__file__).resolve().parent
 sys.path.insert(0, str(ML))
@@ -11,7 +11,7 @@ sys.path.insert(0, str(ML / "train"))
 sys.path.insert(0, str(ML / "chat"))
 from compare import normalize
 from rag import answer as chat_answer, build_index, warm_up
-from router import OLLAMA, departments, route
+from router import OLLAMA, departments, route, route_images
 
 BUNDLE_PATH = Path(os.getenv("ROUTER_BUNDLE", ML / "models" / "router.joblib"))
 NAMES = {code: name for code, name, _ in departments()}
@@ -25,12 +25,20 @@ bundle = joblib.load(BUNDLE_PATH)
 
 
 class ClassifyRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=200_000)
+    text: str = Field("", max_length=200_000)
+    images: list[str] = Field(default_factory=list, max_length=4)
+
+    @model_validator(mode="after")
+    def text_or_images(self):
+        if not self.text.strip() and not self.images:
+            raise ValueError("text or images is required")
+        return self
 
 
 @app.post("/classify")
 def classify(request: ClassifyRequest):
-    result = route(bundle, normalize(request.text))
+    text = request.text.strip()
+    result = route(bundle, normalize(text)) if text else route_images(bundle, request.images)
     return {**result, "name": NAMES.get(result["label"], result["label"]), "model_version": bundle.get("commit", "")}
 
 

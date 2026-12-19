@@ -29,6 +29,11 @@ const SOURCE_LABEL: Record<string, string> = { classifier: "təsnifatçı", llm:
 export const confidenceText = (confidence: number, source?: string | null) =>
   `Əminlik ${Math.round(confidence * 100)}%${source && SOURCE_LABEL[source] ? ` · ${SOURCE_LABEL[source]}` : ""}`;
 
+const ORIGIN: Record<string, string> = {
+  upload: "Kompüterdən", scanner: "Skanerdən", email: "E-poçtdan", eds: "Elektron sənəd sistemindən", phone: "Telefonla", lms: "Tələbə portalından",
+};
+export const originText = (source: string) => ORIGIN[source] ?? source;
+
 export const tint = (hex: string) => `color-mix(in srgb, ${hex} var(--tile-pct), var(--tile-base))`;
 export const ink = (hex: string) => `color-mix(in srgb, ${hex} var(--ink-pct), white)`;
 

@@ -97,7 +97,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         queue={info}
         onSent={(d) => {
           notify({
-            kind: "ok", title: `${d.assignment?.department.name ?? ""} şöbəsinə göndərildi`,
+            kind: "ok", title: `Göndərildi: ${d.assignment?.department.name ?? ""}`,
             text: info.next ? `Növbəti sənəd açıldı · ${info.remaining} qalıb` : "Gözləyən sənəd qalmadı",
             ttl: 7000,
             action: { label: "Geri qaytar", run: () => { api.reopen(d.id).then(loadQueue).catch(() => {}); } },
