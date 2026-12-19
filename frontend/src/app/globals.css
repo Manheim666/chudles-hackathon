@@ -597,3 +597,5 @@ details.history[open] { padding-bottom: 14px; }
 .role-pick button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .role-hint { margin: 10px 0 0; font-size: 13px; }
 @media (max-width: 480px) { .role-pick { grid-template-columns: 1fr; } }
+.option { position: relative; overflow: hidden; }
+.opt-bar { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 0 3px 3px 0; opacity: 0.85; }

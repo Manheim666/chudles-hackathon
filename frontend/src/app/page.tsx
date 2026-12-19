@@ -9,6 +9,7 @@ import { useShell } from "@/components/Shell";
 import { Today } from "@/components/Today";
 import { api, currentDept, STEP_LABEL, type Department, type Doc, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
+import { byDeadlineThenConfidence } from "@/lib/queue";
 import { countdown, deptIcon, fileKind, ink, tint } from "@/lib/ui";
 
 type Tab = "all" | "review" | "done";
@@ -27,7 +28,7 @@ export default function InboxPage() {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [error, setError] = useState("");
   const [steps, setSteps] = useState<Record<number, string>>({});
-  const [sort, setSort] = useState<SortKey>("received");
+  const [sort, setSort] = useState<SortKey>("deadline");
   const [departments, setDepartments] = useState<Department[]>([]);
   const [cursor, setCursor] = useState(-1);
   const [leaving, setLeaving] = useState<Set<number>>(new Set());
@@ -84,8 +85,7 @@ export default function InboxPage() {
     if (!docs) return docs;
     const list = deptFilter ? docs.filter((d) => currentDept(d)?.name === deptFilter) : docs;
     if (sort === "received") return list;
-    // Earliest deadline first; documents without one go last.
-    return [...list].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
+    return [...list].sort(byDeadlineThenConfidence);
   }, [docs, sort, deptFilter]);
 
   // The effective selection: only rows that are on screen and still sendable (filters or live updates may hide others).

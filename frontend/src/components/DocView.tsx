@@ -156,7 +156,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
 
   const total = dec?.votes.length ?? 0;
   const top = dec?.scores[0];
-  const optionNames = (dec?.scores ?? []).slice(0, 2).map((s) => s.department);
+  const optionNames = (dec?.scores ?? []).slice(0, 3).map((s) => s.department);
   if (dept && !optionNames.includes(dept.name)) optionNames.push(dept.name);
   const others = departments.filter((d) => d.is_active && !optionNames.includes(d.name));
 
@@ -186,7 +186,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
     }
   };
 
-  // Keyboard: 1 / 2 pick the first two options, Ctrl+Enter sends, Esc goes back to the list.
+  // Keyboard: 1 / 2 / 3 pick the first three options, Ctrl+Enter sends, Esc goes back to the list.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keys.current = (e: KeyboardEvent) => {
@@ -243,6 +243,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
                   <span className="conf" title={`${total} yoxlamadan ${n}-i`} style={{ marginTop: 0 }}>{Math.round(s.share * 100)}%</span>
                 )}
                 <kbd className="opt-key">{idx + 1}</kbd>
+                {s && <span className="opt-bar" style={{ width: `${Math.round(s.share * 100)}%`, background: d.color }} aria-hidden />}
               </button>
             );
           })}
@@ -287,7 +288,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
         </button>
         <button className="btn btn-ghost btn-block" onClick={onLater}>{hasNext ? "Keç — sonraya saxla" : "Sonraya saxla"}</button>
         {hasNext && <span className="next-note">Göndərəndən sonra növbəti sənəd açılacaq · <b>{queue!.remaining}</b> gözləyir</span>}
-        <span className="hint"><kbd>1</kbd><kbd>2</kbd> şöbə · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> göndər · <kbd>Esc</kbd> siyahı</span>
+        <span className="hint"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> şöbə · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> göndər · <kbd>Esc</kbd> siyahı</span>
       </div>
     </>
   );
