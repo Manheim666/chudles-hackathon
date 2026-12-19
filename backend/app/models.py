@@ -36,7 +36,7 @@ class Document(Base):
     __tablename__ = "documents"
     id: Mapped[int] = mapped_column(primary_key=True)
     intake_number: Mapped[str] = mapped_column(String(40), unique=True)
-    source: Mapped[str] = mapped_column(String(20), default="upload")  # email|scanner|eds|upload|phone
+    source: Mapped[str] = mapped_column(String(20), default="upload")  # email|scanner|eds|upload|phone|lms
     file_path: Mapped[str | None] = mapped_column(String(500))
     original_filename: Mapped[str | None] = mapped_column(String(300))
     text: Mapped[str] = mapped_column(Text, default="")
