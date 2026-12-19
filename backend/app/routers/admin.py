@@ -121,7 +121,7 @@ def stats(period: str = "7d", db: Session = Depends(get_db)):
         for c in db.scalars(select(Correction))
     )
     latencies = [d.decision.latency_ms for d in all_docs if d.decision and d.decision.latency_ms]
-    near = sorted((d for d in all_docs if d.deadline and d.status != "sent" and d.deadline <= today + timedelta(days=3)),
+    near = sorted((d for d in all_docs if d.deadline and d.status in ("pending_review", "processing") and d.deadline <= today + timedelta(days=3)),
                   key=lambda d: d.deadline)
     return {
         "today": len(today_docs),
