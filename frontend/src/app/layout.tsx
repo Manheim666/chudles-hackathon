@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Daxil olan sənədlərin AI ilə yönləndirilməsi",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="az" className={`${inter.variable} ${display.variable} ${serif.variable}`} suppressHydrationWarning>
       <head suppressHydrationWarning>

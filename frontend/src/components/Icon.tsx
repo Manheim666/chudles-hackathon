@@ -13,6 +13,8 @@ const PATHS: Record<string, React.ReactNode> = {
   alert: (<><path d="M12 3 2 21h20z" /><path d="M12 10v5M12 18h.01" /></>),
   external: <path d="M14 4h6v6M20 4l-8 8M10 6H4v14h14v-6" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+  trash: (<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>),
   "arrow-left": <path d="M19 12H5M11 6l-6 6 6 6" />,
   chevron: <path d="m9 6 6 6-6 6" />,
   sun: (<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>),

@@ -1,7 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
 import assert from "node:assert";
-import { API, ApiError, OFFLINE, api, currentDept, fmtDate, fmtLongDate, STEP_LABEL, STEPS } from "./api.ts";
+import { API, ApiError, MAX_UPLOAD_BYTES, NOT_SUPPORTED, OFFLINE, TOO_BIG, api, tooBig, currentDept, fmtDate, fmtLongDate, STEP_LABEL, STEPS } from "./api.ts";
 
 assert.equal(fmtDate(null), "—");
 assert.equal(fmtDate(""), "—");
@@ -46,5 +46,30 @@ await assert.rejects(api.stats(), (e) => e.status === 502 && e.message === "Xət
 
 globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
 await assert.rejects(api.document(1), (e) => e instanceof ApiError && e.status === 0 && e.message === OFFLINE);
+
+globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 204, json: async () => { throw new SyntaxError("empty"); } }; };
+assert.equal(await api.discard(9), undefined);
+assert.equal(calls.at(-1).url, `${API}/documents/9`);
+assert.equal(calls.at(-1).init.method, "DELETE");
+
+globalThis.fetch = reply(200, { id: 9, status: "pending_review", error: "İşləmə dayandırıldı" });
+assert.equal((await api.cancel(9)).error, "İşləmə dayandırıldı");
+assert.equal(calls.at(-1).url, `${API}/documents/9/cancel`);
+assert.equal(calls.at(-1).init.method, "POST");
+
+globalThis.fetch = reply(405, { detail: "Method Not Allowed" });
+await assert.rejects(api.cancel(9), (e) => e.status === 405 && e.message === NOT_SUPPORTED);
+await assert.rejects(api.discard(9), (e) => e.status === 405 && e.message === NOT_SUPPORTED);
+globalThis.fetch = reply(404, { detail: "Sənəd tapılmadı" });
+await assert.rejects(api.cancel(9), (e) => e.status === 404 && e.message === "Sənəd tapılmadı");
+await assert.rejects(api.discard(9), (e) => e.status === 404 && e.message === "Sənəd tapılmadı");
+globalThis.fetch = reply(409, { detail: "Document is not processing" });
+await assert.rejects(api.cancel(9), (e) => e.status === 409 && /dayandırmaq mümkün deyil/.test(e.message));
+
+globalThis.fetch = reply(413, { detail: "Fayl 20 MB-dan böyük olmamalıdır" });
+await assert.rejects(api.upload(new FormData()), (e) => e.status === 413 && e.message === TOO_BIG);
+assert.equal(tooBig({ size: MAX_UPLOAD_BYTES }), false);
+assert.equal(tooBig({ size: MAX_UPLOAD_BYTES + 1 }), true);
+assert.equal(TOO_BIG, "Fayl 10 MB-dan böyük ola bilməz.");
 
 console.log("api checks ok");

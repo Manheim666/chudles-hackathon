@@ -124,7 +124,27 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {}
     throw new ApiError(r.status, msg);
   }
+  if (r.status === 204 || r.headers?.get("content-length") === "0") return undefined as T;
   return r.json() as Promise<T>;
+}
+
+export const MAX_UPLOAD_MB = 10;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+export const TOO_BIG = `Fayl ${MAX_UPLOAD_MB} MB-dan böyük ola bilməz.`;
+export const tooBig = (f: { size: number }) => f.size > MAX_UPLOAD_BYTES;
+
+export const NOT_SUPPORTED = "Server bu əməliyyatı hələ dəstəkləmir. Bir az sonra yenidən cəhd edin.";
+const ALREADY_DONE = "Sənəd artıq oxunub, dayandırmaq mümkün deyil.";
+
+async function stopOrDiscard<T>(path: string, init: RequestInit): Promise<T> {
+  try {
+    return await req<T>(path, init);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 405) throw new ApiError(405, NOT_SUPPORTED);
+    if (e instanceof ApiError && e.status === 409) throw new ApiError(409, ALREADY_DONE);
+    if (e instanceof ApiError && e.status === 413) throw new ApiError(413, TOO_BIG);
+    throw e;
+  }
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -142,11 +162,14 @@ export const api = {
   },
   document: (id: number) => req<Doc>(`/documents/${id}`),
   fileUrl: (id: number) => `${API}/documents/${id}/file`,
-  upload: (fd: FormData) => req<{ id: number; intake_number: string }>("/documents", { method: "POST", body: fd }),
+  upload: (fd: FormData) => req<{ id: number; intake_number: string }>("/documents", { method: "POST", body: fd })
+    .catch((e) => { throw e instanceof ApiError && e.status === 413 ? new ApiError(413, TOO_BIG) : e; }),
   approve: (id: number, body: { department_id: number; executor_id: number | null; derkenar_text: string }) =>
     req<Doc>(`/documents/${id}/approve`, json(body)),
   bulkApprove: (ids: number[]) => req<{ approved: number[] }>("/documents/bulk-approve", json({ ids })),
   reopen: (id: number) => req<Doc>(`/documents/${id}/reopen`, json({})),
+  cancel: (id: number) => stopOrDiscard<Doc | undefined>(`/documents/${id}/cancel`, json({})),
+  discard: (id: number) => stopOrDiscard<unknown>(`/documents/${id}`, { method: "DELETE" }),
   reprocess: (id: number) => req<{ ok: boolean }>(`/documents/${id}/reprocess`, json({})),
   fetchEmail: () => req<{ messages: number; documents: number; skipped: number }>("/documents/fetch-email", json({})),
   derkenar: (id: number, department_id: number, executor_id: number | null) =>

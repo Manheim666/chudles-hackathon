@@ -7,6 +7,7 @@ type Msg = { from: "bot" | "user"; text: string; sources?: ChatSource[]; muted?:
 
 const GREETING: Msg = { from: "bot", text: "Salam! Universitetin rəsmi sənədləri əsasında suallarınıza cavab verirəm." };
 const SLOW_AFTER_MS = 8000;
+const COLD_AFTER_MS = 30_000;
 
 const chatIcon = (
   <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -22,6 +23,7 @@ export function ChatWidget() {
   const listRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [cold, setCold] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
 
@@ -34,7 +36,9 @@ export function ChatWidget() {
     pending.current = ctl;
     setBusy(true);
     setSlow(false);
+    setCold(false);
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    const coldTimer = setTimeout(() => setCold(true), COLD_AFTER_MS);
     try {
       const r = await askChatbot(question, ctl.signal);
       setMsgs((m) => [...m, r.found ? { from: "bot", text: r.answer, sources: r.sources } : { from: "bot", text: r.answer, muted: true }]);
@@ -43,7 +47,8 @@ export function ChatWidget() {
       setMsgs((m) => [...m, { from: "bot", text: (err as Error).message, failed: question }]);
     } finally {
       clearTimeout(timer);
-      if (!ctl.signal.aborted) { setBusy(false); setSlow(false); }
+      clearTimeout(coldTimer);
+      if (!ctl.signal.aborted) { setBusy(false); setSlow(false); setCold(false); }
     }
   }
 
@@ -91,10 +96,18 @@ export function ChatWidget() {
                 )}
               </div>
             ))}
-            {busy && <p className="chat-msg bot muted" role="status">{slow ? "Cavab hazırlanır, bir neçə saniyə..." : "Yazır..."}</p>}
+            {busy && (
+              <p className="chat-msg bot muted chat-wait" role="status">
+                <span className="spinner" aria-hidden="true" />
+                <span>
+                  {slow ? "Cavab hazırlanır, bir neçə saniyə..." : "Yazır..."}
+                  {cold && <><br />Model yüklənir, ilk cavab gec gələ bilər.</>}
+                </span>
+              </p>
+            )}
           </div>
           <form className="chat-form" onSubmit={send}>
-            <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Mesajınızı yazın" aria-label="Mesaj" />
+            <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={busy ? "Cavab gözlənilir…" : "Mesajınızı yazın"} aria-label="Mesaj" readOnly={busy} aria-busy={busy} />
             <button type="submit" className="chat-send" disabled={busy || !draft.trim()}>Göndər</button>
           </form>
         </section>
