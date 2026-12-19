@@ -60,7 +60,7 @@ class LoginIn(BaseModel):
 def login(body: LoginIn):
     username = body.username.strip().lower()
     account = next((a for a in DEMO_ACCOUNTS if a["username"] == username
-                    and hmac.compare_digest(a["password"], body.password)), None)
+                    and hmac.compare_digest(a["password"].encode(), body.password.encode())), None)
     if not account:
         raise HTTPException(401, "İstifadəçi adı və ya şifrə yanlışdır")
     user = {k: account[k] for k in ("username", "name", "role", "unit")}
