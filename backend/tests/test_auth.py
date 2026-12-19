@@ -67,7 +67,7 @@ def main():
     users = c.get("/admin/users", headers=admin_h).json()
     assert len(users) == len(auth.DEMO_ACCOUNTS)
 
-    new = {"username": "Kadr1", "name": "Kargüzar Kadrlar", "role": "clerk", "unit": "Kadrlar", "password": "kadr1234"}
+    new = {"username": "Kadr1", "name": "Kargüzar Kadrlar", "role": "clerk", "unit": "İnsan resursları şöbəsi", "password": "kadr1234"}
     assert c.post("/admin/users", json={**new, "unit": " "}, headers=admin_h).status_code == 400
     assert c.post("/admin/users", json={**new, "unit": "Olmayan şöbə"}, headers=admin_h).status_code == 400
     created = c.post("/admin/users", json=new, headers=admin_h).json()

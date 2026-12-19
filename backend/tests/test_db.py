@@ -3,18 +3,19 @@
 Run from backend/:  .venv/Scripts/python -m tests.test_db
 Checks: seed fills departments and executors once, foreign keys are enforced,
 intake numbers are unique and keep counting, deleting a document removes its
-decisions, assignment and history, and the routing threshold is stored.
+decisions, assignment and history.
+Also: an old database without the new columns is rebuilt at startup.
 """
 import os
 import tempfile
 
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test.db").replace("\\", "/")
 
-from sqlalchemy import func, select  # noqa: E402
+from sqlalchemy import func, select, text  # noqa: E402
 from sqlalchemy.exc import IntegrityError  # noqa: E402
 
 from app.config import settings  # noqa: E402
-from app.db import SessionLocal  # noqa: E402
+from app.db import SessionLocal, engine  # noqa: E402
 from app.models import (  # noqa: E402
     Assignment,
     AuditEvent,
@@ -22,10 +23,9 @@ from app.models import (  # noqa: E402
     Document,
     Executor,
     RoutingDecision,
-    Setting,
 )
 from app.seed import seed  # noqa: E402
-from app.services import add_event, get_threshold, next_intake_number, set_threshold  # noqa: E402
+from app.services import add_event, next_intake_number  # noqa: E402
 
 
 def count(db, model) -> int:
@@ -95,22 +95,16 @@ def test_delete_document_cascades():
     print("ok  delete document: decisions, assignment and history go with it")
 
 
-def test_threshold_round_trip():
+def test_outdated_schema_rebuilt():
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE routing_decisions DROP COLUMN source"))
+        conn.execute(text("INSERT INTO departments (name, description, keywords, head, color, is_active) VALUES ('Köhnə', '', '', '', '#000000', 1)"))
+    seed()
     with SessionLocal() as db:
-        row = db.get(Setting, "auto_route_threshold")
-        if row:
-            db.delete(row)
-            db.commit()
-        assert get_threshold(db) == settings.default_threshold
-        set_threshold(db, 70)
-        db.commit()
-    with SessionLocal() as db:
-        assert get_threshold(db) == 70
-        set_threshold(db, 90)
-        db.commit()
-        assert get_threshold(db) == 90
-        assert count(db, Setting) >= 1
-    print("ok  threshold: default when unset, saved value survives a new session")
+        codes = set(db.scalars(select(Department.code)))
+        assert codes == {"KADRLAR", "TEDRIS", "QEBUL", "UMUMI", "BEYNELXALQ", "ELM", "MALIYYE"}, codes
+        assert "Köhnə" not in set(db.scalars(select(Department.name)))
+    print("ok  old schema: rebuilt and reseeded from taxonomy.yaml at startup")
 
 
 if __name__ == "__main__":
@@ -118,4 +112,4 @@ if __name__ == "__main__":
     test_foreign_keys_enforced()
     test_intake_number_unique_and_continues()
     test_delete_document_cascades()
-    test_threshold_round_trip()
+    test_outdated_schema_rebuilt()

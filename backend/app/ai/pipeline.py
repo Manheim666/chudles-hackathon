@@ -1,23 +1,19 @@
-"""Document processing pipeline: read -> extract+classify -> vote -> dərkənar -> route.
+"""Document processing pipeline: read -> extract -> ML service classify -> dərkənar -> route.
 
 Runs in one background worker so the laptop's model handles one document at a
 time (Ollama would queue parallel requests anyway).
-
-Confidence (MVP): an LLM gives no calibrated probability, so we ask the same
-department-only question k times at a higher temperature (0.7) and count the
-answers. If 4 of 5 runs say "Maliyyə", confidence is 0.8. That is a vote
-share, not a probability; the UI words it that way.
 """
 import asyncio
 import logging
 import time
-from collections import Counter
+
+import httpx
 from pathlib import Path
 
 from ..config import settings
 from ..db import SessionLocal
-from ..models import Assignment, Department, Document, RoutingDecision
-from ..services import active_departments, add_event, get_threshold, parse_date, serialize_document
+from ..models import Assignment, Document, RoutingDecision
+from ..services import active_departments, add_event, parse_date, serialize_document
 from ..ws import hub
 from . import intake, prompts
 from .ollama_client import AIUnavailable, chat, chat_json
@@ -52,6 +48,17 @@ async def _step(db, doc: Document, step: str) -> None:
 async def _data(doc: Document, step: str, **data) -> None:
     """Partial results as they happen, so the UI can show the model's work live (real values only)."""
     await hub.broadcast({"type": "processing_data", "document_id": doc.id, "step": step, "data": data})
+
+
+async def classify(text: str) -> dict | None:
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            r = await client.post(f"{settings.ml_url}/classify", json={"text": text})
+            r.raise_for_status()
+            return r.json()
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("ML service failed: %r", e)
+        return None
 
 
 def _user_message(text: str, images: list[str]) -> dict:
@@ -133,32 +140,26 @@ async def process(doc_id: int) -> None:
             "subject": doc.title, "summary": doc.summary,
         }, evidence=evidence, department=main["department"])
 
-        # 3. Votes for confidence
+        # 3. Department from the ML service
         await _step(db, doc, "classify")
-        vote_msgs = [
-            system,
-            _user_message(doc.text, images),
-            {"role": "user", "content": prompts.VOTE_INSTRUCTION},
-        ]
-        votes: list[str] = []
-        for i in range(settings.votes_k):
-            try:
-                v = await chat_json(vote_msgs, prompts.vote_schema(names),
-                                    temperature=settings.vote_temperature, num_predict=40)
-            except AIUnavailable:
-                await _data(doc, "classify", index=i, k=settings.votes_k, vote=None)
-                continue
-            got_vote = v.get("department") if v.get("department") in names else None
-            if got_vote:
-                votes.append(got_vote)
-            await _data(doc, "classify", index=i, k=settings.votes_k, vote=got_vote)
-        final = main["department"]
-        shares = {n: c / len(votes) for n, c in Counter(votes).items()} if votes else {}
-        confidence = shares.get(final, 0.0)
+        ml = await classify(doc.text) or {}
+        label = ml.get("label")
+        dept = next((d for d in depts if d.code and d.code == label), None)
+        if not ml:
+            note = "ML xidməti cavab vermədi — yoxlamaya göndərildi"
+        elif dept is None:
+            note = f"ML naməlum şöbə qaytardı ({label}) — yoxlamaya göndərildi"
+        else:
+            note = None
+        dept = dept or next(d for d in depts if d.name == main["department"])
+        confidence = float(ml.get("confidence", 0.0)) if note is None else 0.0
+        source = ml.get("source")
+        names_by_code = {d.code: d.name for d in depts if d.code}
+        scores = {names_by_code[t["label"]]: t["confidence"] for t in ml.get("top_k", []) if t.get("label") in names_by_code}
+        await _data(doc, "classify", label=label, confidence=confidence, source=source)
 
         # 4. Dərkənar draft
         await _step(db, doc, "derkenar")
-        dept: Department = next(d for d in depts if d.name == final)
         executor = dept.executors[0] if dept.executors else None
         draft = None
         try:
@@ -174,20 +175,19 @@ async def process(doc_id: int) -> None:
         latency = int((time.perf_counter() - t0) * 1000)
         db.add(RoutingDecision(
             document_id=doc.id, suggested_department_id=dept.id, confidence=confidence,
-            per_department_scores=shares, votes=votes, evidence=evidence, derkenar_draft=draft,
-            model_name=settings.model_name, latency_ms=latency,
+            per_department_scores=scores, votes=[], source=source, evidence=evidence, derkenar_draft=draft,
+            model_name=f"router {ml.get('model_version', '')}".strip(), latency_ms=latency,
         ))
         pct = round(confidence * 100)
-        threshold = get_threshold(db)
-        if votes and pct >= threshold:
+        if note is None and ml.get("needs_review") is False:
             doc.status = "routed"
             db.add(Assignment(document_id=doc.id, department_id=dept.id,
                               executor_id=executor.id if executor else None,
                               derkenar_text=draft or "", decided_by="ai"))
-            add_event(db, doc.id, "AI", f"Avtomatik yönləndirildi: {dept.name} ({len(votes)} səsdən {votes.count(final)}, {pct}%)")
+            add_event(db, doc.id, "AI", f"Avtomatik yönləndirildi: {dept.name} ({pct}%)")
         else:
             doc.status = "pending_review"
-            add_event(db, doc.id, "AI", f"Təklif: {dept.name} ({pct}%, hədd {threshold}%) — yoxlamaya göndərildi")
+            add_event(db, doc.id, "AI", note or f"Təklif: {dept.name} — yoxlamaya göndərildi")
         doc.processing_step = "done"
         doc.error = None
         db.commit()

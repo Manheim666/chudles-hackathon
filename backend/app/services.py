@@ -3,21 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .config import settings
-from .models import AuditEvent, Correction, Department, Document, Setting
-
-
-def get_threshold(db: Session) -> int:
-    row = db.get(Setting, "auto_route_threshold")
-    return int(row.value) if row else settings.default_threshold
-
-
-def set_threshold(db: Session, value: int) -> None:
-    row = db.get(Setting, "auto_route_threshold")
-    if row:
-        row.value = str(value)
-    else:
-        db.add(Setting(key="auto_route_threshold", value=str(value)))
+from .models import AuditEvent, Correction, Department, Document
 
 
 def add_event(db: Session, doc_id: int, actor: str, text: str) -> None:
@@ -59,6 +45,7 @@ def serialize_document(doc: Document, db: Session, full: bool = False) -> dict:
             "confidence": dec.confidence,
             "scores": [{"department": n, "share": s, "color": colors.get(n, "#64748B")} for n, s in scores],
             "votes": dec.votes,
+            "source": dec.source,
             "evidence": dec.evidence,
             "derkenar_draft": dec.derkenar_draft,
             "model_name": dec.model_name,
