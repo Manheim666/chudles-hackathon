@@ -1,4 +1,4 @@
-import csv, hashlib, subprocess, sys, time
+import csv, hashlib, json, subprocess, sys, time
 from pathlib import Path
 
 import joblib
@@ -12,6 +12,7 @@ from compare import load_train, normalize
 from router import route, train
 
 REPO = ML.parent
+READING = "gemma4_strict_opencv"
 
 
 def git(*args):
@@ -67,8 +68,10 @@ def main():
     text = {f"{r['category']}/{r['case']}": r["text"] for r in csv.DictReader(open(data / "cases_labelled.csv", encoding="utf-8"))}
     test = [r for r in rows if r["split"] == "test"]
     test_hash = hashlib.sha256("\n".join(sorted(f"{r['case_key']},{r['label']}" for r in test)).encode()).hexdigest()
-    hand = {r["case_key"]: r["transcript"] for r in csv.DictReader(open(data / "handwritten_transcripts.csv", encoding="utf-8"))}
-    held = [r for r in rows if r["split"] == "handwritten"]
+    reading = json.loads((data / "reading_cache.json").read_text(encoding="utf-8"))
+    hand = {key.split("|", 1)[1]: value["text"] for key, value in reading.items() if key.startswith(READING + "|")}
+    tuning = {r["case_key"] for r in csv.DictReader(open(split.parent / "handwritten_dev.csv", encoding="utf-8")) if r["role"] == "dev"}
+    held = [r for r in rows if r["split"] == "handwritten" and r["case_key"] not in tuning]
 
     report = [f"# Router results on the frozen test set", "",
               f"Commit `{commit}`, test set sha256 `{test_hash}`, scored once with `ml/eval/score_test.py`.",
@@ -77,7 +80,7 @@ def main():
               "Labels are the topic map in `data/prepare/label_cases.py` (an assumption, not BSU's real routing).", ""]
     report += evaluate("Frozen test set, digital letters", [r["case_key"] for r in test],
                        [normalize(text[r["case_key"]]) for r in test], [r["label"] for r in test], bundle)
-    report += evaluate("Handwritten letters, read by gemma4 vision", [r["case_key"] for r in held],
+    report += evaluate(f"Handwritten letters not used for tuning, read by {READING}", [r["case_key"] for r in held],
                        [normalize(hand[r["case_key"]]) for r in held], [r["label"] for r in held], bundle)
     out = REPO / "docs" / "metrics" / f"router_test_{commit}.md"
     out.parent.mkdir(parents=True, exist_ok=True)

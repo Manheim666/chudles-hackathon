@@ -21,6 +21,11 @@ VARIANTS = {
 }
 
 
+def is_qr_code(image_bytes):
+    gray = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_GRAYSCALE)
+    return bool(cv2.QRCodeDetector().detect(gray)[0])
+
+
 def clean_page(image_bytes):
     gray = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_GRAYSCALE)
     ink = cv2.threshold(cv2.GaussianBlur(gray, (5, 5), 0), 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
@@ -78,7 +83,7 @@ def main():
             category, case = key.split("/", 1)
             doc = next(m for m in manifest if m["category"] == category and m["case"] == case and m["role"] == "document")
             start = time.time()
-            pages = [clean_page(p) if opencv else p for p in images_of(data / doc["file"])]
+            pages = [clean_page(p) if opencv else p for p in images_of(data / doc["file"]) if not (opencv and is_qr_code(p))]
             cache[f"{variant}|{key}"] = {"text": "\n".join(read_page(model, prompt, p) for p in pages),
                                          "seconds": round(time.time() - start, 1)}
             cache_path.write_text(json.dumps(cache, ensure_ascii=False))
