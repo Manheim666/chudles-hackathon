@@ -22,6 +22,12 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 
 ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx", ".txt", ".eml"}
 SOURCES = {"email", "scanner", "eds", "upload", "phone"}
+MAX_UPLOAD_MB = 20
+
+
+def _not_processing(doc: Document) -> None:
+    if doc.status == "processing":
+        raise HTTPException(409, "AI hələ bu sənədi emal edir, bir az gözləyin")
 
 
 def _get(db: Session, doc_id: int) -> Document:
@@ -42,9 +48,11 @@ async def upload(
         raise HTTPException(400, "Fayl və ya mətn göndərin")
     if file and Path(file.filename or "").suffix.lower() not in ALLOWED:
         raise HTTPException(400, f"Dəstəklənməyən fayl növü: {Path(file.filename or '').suffix.lower() or 'naməlum'}")
+    data = await file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1) if file else None
+    if data is not None and len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"Fayl {MAX_UPLOAD_MB} MB-dan böyük olmamalıdır")
     doc = await _intake(db, source=source if source in SOURCES else "upload",
-                        filename=file.filename if file else None, data=await file.read() if file else None,
-                        text=text)
+                        filename=file.filename if file else None, data=data, text=text)
     return {"id": doc.id, "intake_number": doc.intake_number}
 
 
@@ -112,7 +120,10 @@ def list_documents(
     limit: int = 200,
     db: Session = Depends(get_db),
 ):
-    stmt = select(Document).order_by(Document.received_at.desc()).limit(limit)
+    limit = min(max(limit, 1), 500)
+    stmt = select(Document).order_by(Document.received_at.desc())
+    if not department:
+        stmt = stmt.limit(limit)
     if tab == "review":
         stmt = stmt.where(Document.status.in_(["pending_review", "processing"]))
     elif tab == "done":
@@ -136,7 +147,7 @@ def list_documents(
             if o["assignment"]:
                 return o["assignment"]["department"]["name"]
             return o["decision"]["department"]["name"] if o["decision"] and o["decision"]["department"] else None
-        out = [o for o in out if dept_of(o) == department]
+        out = [o for o in out if dept_of(o) == department][:limit]
     return out
 
 
@@ -187,6 +198,7 @@ def _approve(db: Session, doc: Document, body: ApproveIn) -> None:
 @router.post("/{doc_id}/approve")
 async def approve(doc_id: int, body: ApproveIn, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
+    _not_processing(doc)
     _approve(db, doc, body)
     db.commit()
     db.refresh(doc)
@@ -214,6 +226,7 @@ async def bulk_approve(body: BulkIn, db: Session = Depends(get_db)):
         done.append(doc.id)
     db.commit()
     for doc_id in done:
+        db.refresh(db.get(Document, doc_id))
         await hub.broadcast({"type": "document_updated", "document": serialize_document(db.get(Document, doc_id), db)})
     return {"approved": done}
 
@@ -242,6 +255,9 @@ async def reprocess(doc_id: int, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
     if doc.is_sample:
         raise HTTPException(400, "Nümunə sənədlər yenidən emal olunmur")
+    _not_processing(doc)
+    if doc.assignment:
+        db.delete(doc.assignment)
     doc.status, doc.processing_step, doc.error = "processing", "queued", None
     add_event(db, doc.id, "Sistem", "Yenidən AI emalına göndərildi")
     db.commit()

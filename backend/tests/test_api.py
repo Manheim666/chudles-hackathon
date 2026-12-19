@@ -17,7 +17,10 @@ os.environ["IMAP_HOST"] = ""
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import settings  # noqa: E402
+from app.db import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Document  # noqa: E402
+from app.routers.documents import MAX_UPLOAD_MB  # noqa: E402
 
 object.__setattr__(settings, "upload_dir", Path(_tmp) / "uploads")
 settings.upload_dir.mkdir()
@@ -118,7 +121,7 @@ def test_file_upload_and_download(c: TestClient):
 
 def test_long_first_line_title_is_cut(c: TestClient):
     words = " ".join(["sözlər"] * 30)
-    doc = c.get(f"/documents/{c.post('/documents', data={'text': words}).json()['id']}").json()
+    doc = wait_until_processed(c, c.post("/documents", data={"text": words}).json()["id"])
     assert len(doc["title"]) <= 71 and doc["title"].endswith("…"), doc["title"]
     print("ok  title: long first line is cut at a word with an ellipsis")
 
@@ -224,7 +227,7 @@ def test_stats_and_log(c: TestClient):
     assert s["pending"] == len([d for d in c.get("/documents", params={"tab": "review"}).json()])
     deadlines = [d["deadline"] for d in s["near_deadline"]]
     assert deadlines == sorted(deadlines) and len(deadlines) <= 6
-    assert all(d["status"] != "sent" for d in s["near_deadline"])
+    assert all(d["status"] in ("pending_review", "processing") for d in s["near_deadline"]), "only open documents"
     assert c.get("/stats", params={"period": "7d"}).json()["period_total"] <= s["period_total"]
 
     log = c.get("/admin/log", params={"limit": 5}).json()
@@ -260,6 +263,70 @@ def test_websocket_announces_upload(c: TestClient):
             raise AssertionError(f"no document_received, got {seen}")
     wait_until_processed(c, doc_id)
     print("ok  websocket: new upload is announced to connected clients")
+
+
+def test_unreadable_file_goes_to_review(c: TestClient):
+    r = c.post("/documents", files={"file": ("pozuq.pdf", b"%PDF-1.4 not really a pdf", "application/pdf")})
+    doc = wait_until_processed(c, r.json()["id"])
+    assert doc["status"] == "pending_review" and doc["processing_step"] == "failed" and doc["error"], doc
+    print("ok  broken PDF: goes to review with an error instead of hanging in processing")
+
+
+def test_oversized_upload_refused(c: TestClient):
+    big = b"x" * (MAX_UPLOAD_MB * 1024 * 1024 + 1)
+    r = c.post("/documents", files={"file": ("böyük.txt", big, "text/plain")})
+    assert r.status_code == 413, r.status_code
+    print(f"ok  upload: files over {MAX_UPLOAD_MB} MB are refused with 413")
+
+
+def test_reprocess_sent_document_drops_old_assignment(c: TestClient):
+    own = next(d for d in c.get("/documents").json() if not d["is_sample"] and d["status"] == "pending_review")
+    dept = next(iter(department_ids(c).values()))
+    assert c.post(f"/documents/{own['id']}/approve", json={"department_id": dept["id"]}).json()["status"] == "sent"
+    assert c.post(f"/documents/{own['id']}/reprocess").status_code == 200
+    doc = wait_until_processed(c, own["id"])
+    assert doc["status"] == "pending_review" and doc["assignment"] is None, doc
+    print("ok  reprocess after send: old assignment is dropped")
+
+
+def test_no_decisions_while_processing(c: TestClient):
+    doc_id = next(d["id"] for d in c.get("/documents").json() if not d["is_sample"] and d["status"] == "pending_review")
+    with SessionLocal() as db:
+        db.get(Document, doc_id).status = "processing"
+        db.commit()
+    dept = next(iter(department_ids(c).values()))
+    assert c.post(f"/documents/{doc_id}/approve", json={"department_id": dept["id"]}).status_code == 409
+    assert c.post(f"/documents/{doc_id}/reprocess").status_code == 409
+    with SessionLocal() as db:
+        db.get(Document, doc_id).status = "pending_review"
+        db.commit()
+    print("ok  approve and reprocess are refused while the AI is still working")
+
+
+def test_department_filter_applies_before_limit(c: TestClient):
+    everything = c.get("/documents").json()
+    oldest = next(d for d in reversed(everything) if d["assignment"] or d["decision"])
+    dept = (oldest["assignment"] or oldest["decision"])["department"]["name"]
+    newest_dept = (everything[0]["assignment"] or everything[0]["decision"] or {"department": {"name": None}})["department"]["name"]
+    out = c.get("/documents", params={"department": dept, "limit": 1}).json()
+    assert len(out) == 1 and (dept != newest_dept or out[0]["id"] == everything[0]["id"]), (dept, out)
+    assert len(c.get("/documents", params={"limit": -1}).json()) <= 500
+    print("ok  department filter: limit counts matching documents, negative limit is capped")
+
+
+def test_bulk_approve_broadcast_has_assignment(c: TestClient):
+    doc_id = pending_with_decision(c)["id"]
+    with c.websocket_connect("/ws") as ws:
+        c.post("/documents/bulk-approve", json={"ids": [doc_id]})
+        for _ in range(20):
+            msg = ws.receive_json()
+            if msg["type"] == "document_updated" and msg["document"]["id"] == doc_id:
+                assert msg["document"]["status"] == "sent" and msg["document"]["assignment"], msg["document"]
+                break
+        else:
+            raise AssertionError("no document_updated for the bulk-approved document")
+    c.post(f"/documents/{doc_id}/reopen", json={})
+    print("ok  bulk approve: live update carries the new assignment")
 
 
 def main():
