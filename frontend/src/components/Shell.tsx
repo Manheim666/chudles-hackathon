@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, currentDept, type Health, type ParsedSearch, type Stats } from "@/lib/api";
+import { api, configureAuth, currentDept, type Health, type ParsedSearch, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { initials, readSession, roleLabel, saveSession, subscribeSession } from "@/lib/session";
 import { CommandPalette } from "./CommandPalette";
 import { Glide } from "./Glide";
 import { Icon } from "./Icon";
 import { LogoMark } from "./Logo";
+
+configureAuth({ token: () => readSession()?.token ?? null, onExpired: () => saveSession(null) });
 
 export type Toast = {
   id: number;

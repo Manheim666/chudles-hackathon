@@ -1,20 +1,32 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Glide } from "@/components/Glide";
 import { Icon } from "@/components/Icon";
 import { useShell } from "@/components/Shell";
-import { api, fmtDate, fmtClock, type AppSettings, type Department, type LogEvent, type Stats } from "@/lib/api";
+import { api, fmtDate, fmtClock, type AppSettings, type Department, type ExecutorIn, type LogEvent, type Stats, type User } from "@/lib/api";
 import { useLive } from "@/lib/live";
-import { readSession, subscribeSession } from "@/lib/session";
+import { readSession, roleLabel, subscribeSession, type Role } from "@/lib/session";
 import { countdown, deptIcon, ink, tint } from "@/lib/ui";
 
-type Tab = "settings" | "departments" | "log" | "analytics";
-const TABS: [Tab, string][] = [["settings", "Tənzimləmələr"], ["departments", "Şöbələr"], ["log", "Jurnal"], ["analytics", "Analiz"]];
+type Tab = "settings" | "departments" | "users" | "log" | "analytics";
+const TABS: [Tab, string][] = [["analytics", "Analiz"], ["settings", "Tənzimləmələr"], ["departments", "Şöbələr"], ["users", "İstifadəçilər"], ["log", "Jurnal"]];
+const isTab = (x: string): x is Tab => TABS.some(([k]) => k === x);
+
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<Tab>("settings");
+  const hash = useSyncExternalStore(subscribeHash, () => location.hash.slice(1), () => "");
   const session = useSyncExternalStore(subscribeSession, readSession, () => null);
+  const tab: Tab = isTab(hash) ? hash : "analytics";
+  const setTab = (t: Tab) => {
+    history.replaceState(null, "", `#${t}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  };
   if (session?.role !== "admin") {
     return (
       <div className="page">
@@ -27,7 +39,7 @@ export default function AdminPage() {
       <header className="page-head">
         <div>
           <h1 className="h1">Admin paneli</h1>
-          <p className="lead">AI tənzimləmələri, şöbələr, əməliyyat jurnalı və analiz.</p>
+          <p className="lead">AI tənzimləmələri, şöbələr, istifadəçilər, əməliyyat jurnalı və analiz.</p>
         </div>
       </header>
       <div className="toolbar">
@@ -39,9 +51,30 @@ export default function AdminPage() {
       </div>
       {tab === "settings" && <SettingsTab />}
       {tab === "departments" && <DepartmentsTab />}
+      {tab === "users" && <UsersTab />}
       {tab === "log" && <LogTab />}
       {tab === "analytics" && <AnalyticsTab />}
     </div>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head">
+          <h2 className="h2">{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Bağla" title="Bağla"><Icon name="x" size={16} /></button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -96,65 +129,325 @@ const Dot = ({ ok }: { ok: boolean | undefined }) => (
 function DepartmentsTab() {
   const { notify } = useShell();
   const [depts, setDepts] = useState<Department[] | null>(null);
+  const [editing, setEditing] = useState<Department | "new" | null>(null);
   useEffect(() => { api.departments().then(setDepts).catch(() => setDepts([])); }, []);
 
+  const replace = (u: Department) => setDepts((ds) => (ds?.some((x) => x.id === u.id) ? ds.map((x) => (x.id === u.id ? u : x)) : [...(ds ?? []), u]));
   const toggle = async (d: Department) => {
     try {
-      const u = await api.updateDepartment(d.id, { is_active: !d.is_active });
-      setDepts((ds) => ds?.map((x) => (x.id === u.id ? u : x)) ?? null);
+      replace(await api.updateDepartment(d.id, { is_active: !d.is_active }));
     } catch (e) {
       notify({ kind: "warn", title: "Dəyişmədi", text: (e as Error).message });
     }
   };
 
   return (
-    <section className="card">
-      <div className="table-wrap">
-        <table className="tbl">
-          <thead><tr><th scope="col">Şöbə</th><th scope="col">Rəhbər</th><th scope="col">İcraçılar</th><th scope="col">30 gün</th><th scope="col">Aktiv</th></tr></thead>
-          <tbody>
-            {depts?.map((d) => (
-              <tr key={d.id} style={{ cursor: "default", opacity: d.is_active ? 1 : 0.55 }}>
-                <td>
-                  <span className="dept">
-                    <span className="dept-icon" style={{ background: tint(d.color), color: ink(d.color) }}><Icon name={deptIcon(d.name)} size={15} /></span>
-                    {d.name}
-                  </span>
-                </td>
-                <td>{d.head || "—"}</td>
-                <td className="muted">{d.executors.map((e) => e.name).join(", ") || "—"}</td>
-                <td style={{ fontVariantNumeric: "tabular-nums" }}>{d.month_count}</td>
-                <td><input type="checkbox" className="cbx" checked={d.is_active} onChange={() => toggle(d)} aria-label={`${d.name} aktivdir`} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <>
+      <div className="toolbar">
+        <button className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>+ Yeni şöbə</button>
       </div>
-      {depts?.length === 0 && <div className="empty">Şöbə yoxdur.</div>}
-    </section>
+      <section className="card">
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead><tr><th scope="col">Şöbə</th><th scope="col">Rəhbər</th><th scope="col">İcraçılar</th><th scope="col">30 gün</th><th scope="col">Aktiv</th><th scope="col"><span className="sr-only">Əməliyyat</span></th></tr></thead>
+            <tbody>
+              {depts?.map((d) => (
+                <tr key={d.id} style={{ cursor: "pointer", opacity: d.is_active ? 1 : 0.55 }} onClick={() => setEditing(d)}>
+                  <td>
+                    <span className="dept">
+                      <span className="dept-icon" style={{ background: tint(d.color), color: ink(d.color) }}><Icon name={deptIcon(d.name)} size={15} /></span>
+                      {d.name}
+                    </span>
+                  </td>
+                  <td>{d.head || "—"}</td>
+                  <td className="muted">{d.executors.map((e) => e.name).join(", ") || "—"}</td>
+                  <td style={{ fontVariantNumeric: "tabular-nums" }}>{d.month_count}</td>
+                  <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={d.is_active} onChange={() => toggle(d)} aria-label={`${d.name} aktivdir`} /></td>
+                  <td><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(d); }}>Redaktə</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {depts?.length === 0 && <div className="empty">Şöbə yoxdur.</div>}
+        {!depts && <div className="empty">Yüklənir…</div>}
+      </section>
+      {editing && (
+        <DepartmentEditor
+          dept={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(d) => { replace(d); setEditing(null); notify({ kind: "ok", title: `${d.name} saxlanıldı` }); }}
+        />
+      )}
+    </>
   );
 }
+
+const DEPT_COLORS = ["#1E5A9C", "#A8326A", "#5B3FA0", "#0F6E75", "#2F7030", "#A04A12", "#7A5A12", "#B42318", "#0E7490", "#64748B"];
+
+function DepartmentEditor({ dept, onClose, onSaved }: { dept: Department | null; onClose: () => void; onSaved: (d: Department) => void }) {
+  const [name, setName] = useState(dept?.name ?? "");
+  const [head, setHead] = useState(dept?.head ?? "");
+  const [color, setColor] = useState(dept?.color ?? "#64748B");
+  const [description, setDescription] = useState(dept?.description ?? "");
+  const [keywords, setKeywords] = useState(dept?.keywords ?? "");
+  const [executors, setExecutors] = useState<ExecutorIn[]>(dept?.executors.map((e) => ({ ...e })) ?? []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const setExecutor = (i: number, patch: Partial<ExecutorIn>) => setExecutors((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = executors.filter((x) => x.name.trim());
+    if (name.trim().length < 2) { setError("Şöbənin adını yazın"); return; }
+    if (cleaned.some((x) => x.name.trim().length < 2)) { setError("İcraçının adı ən azı 2 hərf olmalıdır"); return; }
+    setBusy(true);
+    setError("");
+    const body = { name: name.trim(), head: head.trim(), color, description, keywords, executors: cleaned };
+    try {
+      onSaved(dept ? await api.updateDepartment(dept.id, body) : await api.createDepartment(body));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={dept ? `${dept.name} — redaktə` : "Yeni şöbə"} onClose={onClose}>
+      <form className="modal-form" onSubmit={save} noValidate>
+        <label className="st-field">Ad
+          <input className="st-inp" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </label>
+        <fieldset className="st-field modal-fieldset">
+          <legend>Rəng</legend>
+          <div className="swatches" role="radiogroup" aria-label="Rəng">
+            {(DEPT_COLORS.includes(color) ? DEPT_COLORS : [...DEPT_COLORS, color]).map((c) => (
+              <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={c} className={`swatch${c === color ? " on" : ""}`} style={{ background: c }} onClick={() => setColor(c)}>
+                {c === color && <Icon name="check" size={14} width={3} />}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <label className="st-field">Rəhbər
+          <input className="st-inp" value={head} onChange={(e) => setHead(e.target.value)} />
+        </label>
+        <fieldset className="st-field modal-fieldset">
+          <legend>İcraçılar</legend>
+          {executors.map((x, i) => (
+            <div key={x.id ?? `new-${i}`} className="modal-row">
+              <input className="st-inp" style={{ flex: 2 }} value={x.name} onChange={(e) => setExecutor(i, { name: e.target.value })} placeholder="Ad Soyad" aria-label={`İcraçı ${i + 1}, ad`} />
+              <input className="st-inp" style={{ flex: 1 }} value={x.title} onChange={(e) => setExecutor(i, { title: e.target.value })} placeholder="Vəzifə" aria-label={`İcraçı ${i + 1}, vəzifə`} />
+              <button type="button" className="icon-btn" onClick={() => setExecutors((xs) => xs.filter((_, j) => j !== i))} aria-label={`${x.name || "İcraçını"} sil`} title="Sil"><Icon name="x" size={15} /></button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setExecutors((xs) => [...xs, { name: "", title: "" }])}>+ İcraçı əlavə et</button>
+        </fieldset>
+        <label className="st-field">Təsvir <span className="field-note">AI şöbəni seçəndə bu mətni oxuyur</span>
+          <textarea className="st-inp modal-textarea" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+        </label>
+        <label className="st-field">Açar sözlər <span className="field-note">vergüllə ayırın</span>
+          <input className="st-inp" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
+        </label>
+        {error && <span className="st-err" role="alert">{error}</span>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Ləğv et</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saxlanılır…" : "Saxla"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function UsersTab() {
+  const { notify } = useShell();
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [failed, setFailed] = useState("");
+  const [editing, setEditing] = useState<User | "new" | null>(null);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const me = readSession()?.username;
+  useEffect(() => {
+    api.users().then(setUsers).catch((e) => { setFailed((e as Error).message); setUsers([]); });
+    api.departments().then((ds) => setDepartments(ds.filter((d) => d.is_active).map((d) => d.name))).catch(() => {});
+  }, []);
+
+  const replace = (u: User) => setUsers((xs) => (xs?.some((x) => x.id === u.id) ? xs.map((x) => (x.id === u.id ? u : x)) : [...(xs ?? []), u]));
+  const toggle = async (u: User) => {
+    try {
+      replace(await api.updateUser(u.id, { is_active: !u.is_active }));
+    } catch (e) {
+      notify({ kind: "warn", title: "Dəyişmədi", text: (e as Error).message });
+    }
+  };
+
+  return (
+    <>
+      <div className="toolbar">
+        <button className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>+ Yeni istifadəçi</button>
+      </div>
+      {failed && <div className="warn-box" role="alert">{failed}</div>}
+      <section className="card">
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead><tr><th scope="col">İstifadəçi adı</th><th scope="col">Ad</th><th scope="col">Rol</th><th scope="col">Şöbə</th><th scope="col">Aktiv</th><th scope="col"><span className="sr-only">Əməliyyat</span></th></tr></thead>
+            <tbody>
+              {users?.map((u) => (
+                <tr key={u.id} style={{ cursor: "pointer", opacity: u.is_active ? 1 : 0.55 }} onClick={() => setEditing(u)}>
+                  <td><b>{u.username}</b>{u.username === me && <span className="muted"> (siz)</span>}</td>
+                  <td>{u.name}</td>
+                  <td>{roleLabel(u.role)}</td>
+                  <td className="muted">{u.unit || "—"}</td>
+                  <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={u.is_active} disabled={u.username === me} onChange={() => toggle(u)} aria-label={`${u.username} aktivdir`} /></td>
+                  <td><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(u); }}>Redaktə</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!users && <div className="empty">Yüklənir…</div>}
+      </section>
+      {editing && (
+        <UserEditor
+          user={editing === "new" ? null : editing}
+          isMe={editing !== "new" && editing.username === me}
+          departments={departments}
+          onClose={() => setEditing(null)}
+          onSaved={(u) => { replace(u); setEditing(null); notify({ kind: "ok", title: `${u.username} saxlanıldı` }); }}
+        />
+      )}
+    </>
+  );
+}
+
+function UserEditor({ user, isMe, departments, onClose, onSaved }: { user: User | null; isMe: boolean; departments: string[]; onClose: () => void; onSaved: (u: User) => void }) {
+  const [username, setUsername] = useState(user?.username ?? "");
+  const [name, setName] = useState(user?.name ?? "");
+  const [role, setRole] = useState<Role>(user?.role ?? "clerk");
+  const [unit, setUnit] = useState(user?.unit ?? "");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user && !/^[a-zA-Z0-9._-]{3,}$/.test(username.trim())) { setError("İstifadəçi adı ən azı 3 simvol: hərf, rəqəm, nöqtə, tire"); return; }
+    if (name.trim().length < 2) { setError("Adı yazın"); return; }
+    if (role === "clerk" && !unit) { setError("Kargüzar üçün şöbə seçin"); return; }
+    if ((!user || password) && password.length < 4) { setError("Şifrə ən azı 4 simvol olmalıdır"); return; }
+    setBusy(true);
+    setError("");
+    try {
+      onSaved(user
+        ? await api.updateUser(user.id, { name, role, unit, ...(password ? { password } : {}) })
+        : await api.createUser({ username: username.trim(), name, role, unit, password }));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={user ? `${user.username} — redaktə` : "Yeni istifadəçi"} onClose={onClose}>
+      <form className="modal-form" onSubmit={save} noValidate>
+        <label className="st-field">İstifadəçi adı
+          <input className="st-inp" value={username} onChange={(e) => setUsername(e.target.value)} disabled={!!user} autoFocus={!user} autoCapitalize="none" spellCheck={false} />
+        </label>
+        <label className="st-field">Ad Soyad
+          <input className="st-inp" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!!user} />
+        </label>
+        <div className="modal-row">
+          <label className="st-field" style={{ flex: 1 }}>Rol
+            <select className="st-inp" value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isMe}>
+              <option value="clerk">{roleLabel("clerk")}</option>
+              <option value="admin">{roleLabel("admin")}</option>
+            </select>
+          </label>
+          {role === "clerk" && (
+            <label className="st-field" style={{ flex: 2 }}>Şöbə
+              <select className="st-inp" value={unit} onChange={(e) => setUnit(e.target.value)}>
+                <option value="" disabled>Şöbə seçin</option>
+                {(unit && !departments.includes(unit) ? [unit, ...departments] : departments).map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        <label className="st-field">{user ? "Yeni şifrə" : "Şifrə"} {user && <span className="field-note">boş saxlasanız dəyişmir</span>}
+          <input className="st-inp" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+        </label>
+        {error && <span className="st-err" role="alert">{error}</span>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Ləğv et</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saxlanılır…" : "Saxla"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+type Period = "today" | "7d" | "all";
+const PERIODS: [Period, string][] = [["today", "Bu gün"], ["7d", "Son 7 gün"], ["all", "Hamısı"]];
+const LOG_PAGE_SIZE = 30;
+const periodStart = (p: Period) => (p === "all" ? 0 : p === "today" ? new Date().setHours(0, 0, 0, 0) : Date.now() - 7 * 86400000);
 
 function LogTab() {
   const [rows, setRows] = useState<LogEvent[] | null>(null);
   const [q, setQ] = useState("");
-  const load = useCallback(() => { api.log(200).then(setRows).catch(() => setRows([])); }, []);
+  const [actor, setActor] = useState("");
+  const [period, setPeriodState] = useState<Period>("all");
+  const [since, setSince] = useState(0);
+  const [page, setPage] = useState(0);
+  const setPeriod = (p: Period) => {
+    setPage(0);
+    setPeriodState(p);
+    setSince(periodStart(p));
+  };
+  const load = useCallback(() => { api.log(500).then(setRows).catch(() => setRows([])); }, []);
   useEffect(() => { load(); }, [load]);
   useLive((e) => { if (e.type !== "processing_data" && e.type !== "processing_step") load(); });
 
+  const actors = useMemo(() => [...new Set((rows ?? []).map((r) => r.actor))].sort(), [rows]);
   const needle = q.trim().toLowerCase();
-  const shown = (rows ?? []).filter((r) => !needle || `${r.intake_number} ${r.title} ${r.actor} ${r.text}`.toLowerCase().includes(needle));
+  const shown = (rows ?? []).filter((r) =>
+    (!needle || `${r.intake_number} ${r.title} ${r.actor} ${r.text}`.toLowerCase().includes(needle))
+    && (!actor || r.actor === actor)
+    && (!since || new Date(r.time).getTime() >= since));
+  const filtered = !!(needle || actor || period !== "all");
+  const pages = Math.max(1, Math.ceil(shown.length / LOG_PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const pageRows = shown.slice(current * LOG_PAGE_SIZE, (current + 1) * LOG_PAGE_SIZE);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      const next = e.key === "ArrowLeft" ? current - 1 : e.key === "ArrowRight" ? current + 1 : -1;
+      if (next < 0 || next >= pages) return;
+      e.preventDefault();
+      setPage(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [current, pages]);
 
   return (
     <section className="card">
-      <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
-        <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Jurnalda axtar: nömrə, istifadəçi, mətn…" aria-label="Jurnalda axtar" style={{ width: "100%", maxWidth: 360 }} />
+      <div className="log-filters">
+        <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Jurnalda axtar: nömrə, istifadəçi, mətn…" aria-label="Jurnalda axtar" style={{ flex: "1 1 240px", maxWidth: 360 }} />
+        <div className="chips" role="group" aria-label="Dövr">
+          {PERIODS.map(([k, label]) => <button key={k} className={`chip${period === k ? " on" : ""}`} aria-pressed={period === k} onClick={() => setPeriod(k)}>{label}</button>)}
+        </div>
+        <select className="input" value={actor} onChange={(e) => { setActor(e.target.value); setPage(0); }} aria-label="İcra edən">
+          <option value="">Hamı</option>
+          {actors.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+        {filtered && <button className="btn btn-ghost btn-sm" onClick={() => { setQ(""); setActor(""); setPeriod("all"); }}>Təmizlə</button>}
+        {rows && <span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>{shown.length} qeyd</span>}
       </div>
       <div className="table-wrap">
         <table className="tbl">
           <thead><tr><th scope="col" style={{ width: 140 }}>Vaxt</th><th scope="col" style={{ width: 110 }}>İcra edən</th><th scope="col">Əməliyyat</th><th scope="col" style={{ width: "32%" }}>Sənəd</th></tr></thead>
           <tbody>
-            {shown.map((r) => (
+            {pageRows.map((r) => (
               <tr key={r.id} style={{ cursor: "default" }}>
                 <td className="muted" style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{fmtDate(r.time)} {fmtClock(r.time)}</td>
                 <td>{r.actor === "AI" ? <span className="status"><Icon name="spark" size={14} />AI</span> : r.actor}</td>
@@ -165,7 +458,19 @@ function LogTab() {
           </tbody>
         </table>
       </div>
-      {rows && shown.length === 0 && <div className="empty">{needle ? "Heç nə tapılmadı" : "Jurnal boşdur"}</div>}
+      {rows && shown.length === 0 && <div className="empty">{filtered ? "Heç nə tapılmadı" : "Jurnal boşdur"}</div>}
+      {pages > 1 && (
+        <nav className="pager log-pager" aria-label="Jurnal səhifələri">
+          <span className="muted">{current * LOG_PAGE_SIZE + 1}–{current * LOG_PAGE_SIZE + pageRows.length} / {shown.length}</span>
+          <button className="icon-btn" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Əvvəlki səhifə" title="Əvvəlki səhifə">
+            <Icon name="chevron" size={16} width={2.25} />
+          </button>
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>{current + 1} / {pages}</span>
+          <button className="icon-btn" disabled={current === pages - 1} onClick={() => setPage(current + 1)} aria-label="Növbəti səhifə" title="Növbəti səhifə">
+            <Icon name="chevron" size={16} width={2.25} />
+          </button>
+        </nav>
+      )}
       {!rows && <div className="empty">Yüklənir…</div>}
     </section>
   );

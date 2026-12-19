@@ -1,4 +1,4 @@
-import type { Session } from "./session";
+import type { Role, Session } from "./session";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export const WS_URL = API.replace(/^http/, "ws") + "/ws";
@@ -73,6 +73,11 @@ export type Stats = {
   near_deadline: Doc[];
 };
 export type LogEvent = { id: number; document_id: number; intake_number: string; title: string | null; time: string; actor: string; text: string };
+export type User = { id: number; username: string; name: string; role: Role; unit: string; is_active: boolean };
+export type UserIn = { username: string; name: string; role: Role; unit: string; password: string };
+export type UserPatch = Partial<Omit<UserIn, "username"> & { is_active: boolean }>;
+export type ExecutorIn = { id?: number; name: string; title: string };
+export type DepartmentIn = Partial<Pick<Department, "name" | "description" | "keywords" | "head" | "color" | "is_active">> & { executors?: ExecutorIn[] };
 export type AppSettings = { auto_route_threshold: number; model_name: string; votes_k: number };
 export type Health = { api: boolean; ollama: boolean; model: string; model_available: boolean };
 export type Filter = {
@@ -93,8 +98,15 @@ export class ApiError extends Error {
   }
 }
 
+let auth: { token: () => string | null; onExpired: () => void } = { token: () => null, onExpired: () => {} };
+export const configureAuth = (next: typeof auth) => { auth = next; };
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(API + path, init);
+  const token = auth.token();
+  const headers = new Headers(init?.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const r = await fetch(API + path, { ...init, headers });
+  if (r.status === 401 && token) auth.onExpired();
   if (!r.ok) {
     let msg = `Xəta ${r.status}`;
     try {
@@ -136,8 +148,12 @@ export const api = {
   settings: () => req<AppSettings>("/settings"),
   saveSettings: (auto_route_threshold: number) =>
     req<AppSettings>("/settings", { ...json({ auto_route_threshold }), method: "PUT" }),
-  updateDepartment: (id: number, body: Partial<Pick<Department, "description" | "keywords" | "head" | "color" | "is_active">>) =>
+  updateDepartment: (id: number, body: DepartmentIn) =>
     req<Department>(`/departments/${id}`, { ...json(body), method: "PATCH" }),
+  createDepartment: (body: DepartmentIn & { name: string }) => req<Department>("/departments", json(body)),
+  users: () => req<User[]>("/admin/users"),
+  createUser: (body: UserIn) => req<User>("/admin/users", json(body)),
+  updateUser: (id: number, body: UserPatch) => req<User>(`/admin/users/${id}`, { ...json(body), method: "PATCH" }),
   health: () => req<Health>("/health"),
   parseSearch: (query: string) => req<ParsedSearch>("/search/parse", json({ query })),
 };
