@@ -299,6 +299,8 @@ async def cancel(doc_id: int, user: User = Depends(require_user), db: Session = 
         raise HTTPException(409, "Sənəd hazırda emal olunmur")
     await pipeline.cancel(doc.id)
     db.expire_all()
+    if doc.status != "processing":
+        raise HTTPException(409, "Sənəd hazırda emal olunmur")
     doc.status, doc.processing_step, doc.error = "pending_review", "failed", "İşləmə dayandırıldı"
     add_event(db, doc.id, user.name, "AI emalı dayandırıldı")
     db.commit()
