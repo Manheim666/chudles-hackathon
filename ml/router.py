@@ -56,7 +56,7 @@ def ask_llm(letter, examples, depts=None):
     schema = {"type": "object", "properties": {"department": {"type": "string", "enum": [d[0] for d in depts]}},
               "required": ["department"]}
     body = json.dumps({"model": LLM_MODEL, "prompt": llm_prompt(letter, examples, depts), "format": schema, "stream": False,
-                       "think": False, "logprobs": True, "options": {"temperature": 0}}).encode()
+                       "think": False, "logprobs": True, "keep_alive": "30m", "options": {"temperature": 0}}).encode()
     request = urllib.request.Request(OLLAMA, body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=600) as response:
         reply = json.loads(response.read())
