@@ -3,14 +3,14 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ..ai import prompts
 from ..ai.ollama_client import AIUnavailable, chat_json, health
 from ..config import settings
 from ..db import get_db
-from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor
+from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor, User
 from ..services import active_departments, get_threshold, serialize_document, set_threshold
 
 router = APIRouter(tags=["admin"])
@@ -80,6 +80,8 @@ def update_department(dept_id: int, body: DepartmentPatch, db: Session = Depends
         raise HTTPException(404, "Şöbə tapılmadı")
     if body.name and body.name != d.name and db.scalar(select(Department.id).where(Department.name == body.name)):
         raise HTTPException(400, "Bu adda şöbə artıq var")
+    if body.name and body.name != d.name:
+        db.execute(update(User).where(User.unit == d.name).values(unit=body.name))
     for k, v in body.model_dump(exclude_none=True, exclude={"executors"}).items():
         setattr(d, k, v)
     if body.executors is not None:

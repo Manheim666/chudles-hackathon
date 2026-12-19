@@ -1,7 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
 import assert from "node:assert";
-import { API, ApiError, api, currentDept, fmtDate, fmtLongDate, STEP_LABEL, STEPS } from "./api.ts";
+import { API, ApiError, OFFLINE, api, currentDept, fmtDate, fmtLongDate, STEP_LABEL, STEPS } from "./api.ts";
 
 assert.equal(fmtDate(null), "—");
 assert.equal(fmtDate(""), "—");
@@ -42,5 +42,8 @@ await assert.rejects(api.login("admin", ""), (e) => e.status === 422 && e.messag
 
 globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError("html"); } });
 await assert.rejects(api.stats(), (e) => e.status === 502 && e.message === "Xəta 502");
+
+globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+await assert.rejects(api.document(1), (e) => e instanceof ApiError && e.status === 0 && e.message === OFFLINE);
 
 console.log("api checks ok");

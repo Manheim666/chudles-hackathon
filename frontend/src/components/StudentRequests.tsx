@@ -4,7 +4,7 @@ import { Icon } from "@/components/Icon";
 import { LogoMark } from "@/components/Logo";
 import { api } from "@/lib/api";
 import {
-  buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, ordinal, TEMPLATES,
+  buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, initialValues, ordinal, TEMPLATES,
   type Errors, type Field, type Person, type Template,
 } from "@/lib/student";
 
@@ -22,7 +22,7 @@ export function StudentRequests({ profile }: { profile?: Person }) {
   const [fail, setFail] = useState("");
   const [sent, setSent] = useState<{ intake: string } | null>(null);
 
-  const open = (t: Template) => { setTpl(t); setV({}); setErrors({}); setFail(""); window.scrollTo({ top: 0 }); };
+  const open = (t: Template) => { setTpl(t); setV(initialValues(t, new Date())); setErrors({}); setFail(""); window.scrollTo({ top: 0 }); };
   const back = () => { setTpl(null); setErrors({}); };
   const reset = () => { setTpl(null); setV({}); setErrors({}); setSent(null); };
 

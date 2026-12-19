@@ -23,7 +23,7 @@ export default function LoginPage() {
       saveSession(await api.login(username, password));
       router.replace("/");
     } catch (err) {
-      setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Serverə qoşulmaq olmadı");
+      setError((err as Error).message);
       setBusy(false);
     }
   };
