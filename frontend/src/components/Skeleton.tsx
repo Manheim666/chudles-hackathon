@@ -15,9 +15,9 @@ function SkWrap({ children, label = "Yüklənir…" }: { children: React.ReactNo
 
 const WIDTHS = [62, 48, 70, 55];
 
-export function ListSkeleton() {
+export function ListSkeleton({ label = "Sənədlər yüklənir…" }: { label?: string }) {
   return (
-    <SkWrap label="Sənədlər yüklənir…">
+    <SkWrap label={label}>
       <div className="table-wrap">
         <table className="tbl" aria-hidden="true">
           <tbody>

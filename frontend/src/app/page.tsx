@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Glide } from "@/components/Glide";
 import { Icon } from "@/components/Icon";
+import { RunControls } from "@/components/RunControls";
 import { ListSkeleton } from "@/components/Skeleton";
 import { useShell } from "@/components/Shell";
 import { Today } from "@/components/Today";
 import { api, currentDept, STEP_LABEL, type Department, type Doc, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
+import { DEADLINE_PRESETS, EMPTY_FILTER, filterDocs, isFiltering, type DeadlinePreset, type DocFilter } from "@/lib/docfilter";
 import { byDeadlineThenConfidence } from "@/lib/queue";
 import { confidenceText, countdown, deptIcon, fileKind, ink, tint } from "@/lib/ui";
 
@@ -17,6 +19,17 @@ type SortKey = "received" | "deadline";
 const TABS: [Tab, string][] = [["review", "Gözləyənlər"], ["done", "Göndərilənlər"], ["all", "Hamısı"]];
 
 const approvable = (d: Doc) => d.status === "pending_review" && !!d.decision?.department;
+const senderOf = (d: Doc) => (d.sender && d.sender !== "null" ? d.sender : d.original_filename ?? "—");
+
+const FILTER_KEY = "inbox-filter";
+function readFilter(): DocFilter {
+  try {
+    const raw = sessionStorage.getItem(FILTER_KEY);
+    return raw ? { ...EMPTY_FILTER, ...JSON.parse(raw) } : EMPTY_FILTER;
+  } catch {
+    return EMPTY_FILTER;
+  }
+}
 
 export default function InboxPage() {
   const router = useRouter();
@@ -35,6 +48,9 @@ export default function InboxPage() {
   const [picked, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [mailBusy, setMailBusy] = useState(false);
+  const [filter, setFilter] = useState<DocFilter>(EMPTY_FILTER);
+  const [filterReady, setFilterReady] = useState(false);
+  const filtering = isFiltering(filter);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const params = useMemo(() => {
@@ -59,6 +75,16 @@ export default function InboxPage() {
   }, [params]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const saved = readFilter();
+    const id = requestAnimationFrame(() => { setFilter(saved); setFilterReady(true); });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  useEffect(() => {
+    if (!filterReady) return;
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify(filter)); } catch {}
+  }, [filter, filterReady]);
+  const patchFilter = (p: Partial<DocFilter>) => { setFilter((f) => ({ ...f, ...p })); setCursor(-1); };
   useEffect(() => { api.departments().then(setDepartments).catch(() => {}); }, []);
 
   useLive((e) => {
@@ -84,10 +110,11 @@ export default function InboxPage() {
 
   const rows = useMemo(() => {
     if (!docs) return docs;
-    const list = deptFilter ? docs.filter((d) => currentDept(d)?.name === deptFilter) : docs;
+    const byDept = deptFilter ? docs.filter((d) => currentDept(d)?.name === deptFilter) : docs;
+    const list = filterDocs(byDept, filter);
     if (sort === "received") return list;
     return [...list].sort(byDeadlineThenConfidence);
-  }, [docs, sort, deptFilter]);
+  }, [docs, sort, deptFilter, filter]);
 
   const selected = useMemo(() => {
     const ok = new Set((rows ?? []).filter(approvable).map((d) => d.id));
@@ -187,6 +214,8 @@ export default function InboxPage() {
   const showSelect = tab !== "done" && selectable.length > 0;
   const showStatus = tab !== "review";
   const allSamples = !!docs?.length && docs.every((d) => d.is_sample);
+  const narrowed = !!search || urgentOnly || !!deptFilter || filtering;
+  const resetAll = () => { setFilter(EMPTY_FILTER); setDeptFilter(null); setUrgentOnly(false); setSearch(null); setCursor(-1); };
   const visibleDepts = departments.filter((d) => d.is_active && (deptCounts[d.name] || d.name === deptFilter));
 
   return (
@@ -196,7 +225,7 @@ export default function InboxPage() {
           <div className="eyebrow"><Today /></div>
           <h1 className="h1">Gələn sənədlər</h1>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div className="page-actions">
           <button className="btn" onClick={checkMail} disabled={mailBusy} aria-busy={mailBusy}>
             {mailBusy ? <span className="spinner" /> : <Icon name="mail" size={16} />}{mailBusy ? "Yoxlanılır…" : "Poçtu yoxla"}
           </button>
@@ -225,6 +254,43 @@ export default function InboxPage() {
             </span>
           )}
           <span className="toolbar-hint"><kbd>↑</kbd><kbd>↓</kbd> seç · <kbd>Enter</kbd> aç{showSelect && <> · <kbd>X</kbd> işarələ</>}</span>
+        </div>
+
+        <div className="docfilter" role="search" aria-label="Sənədləri süz">
+          <label className="field-search">
+            <Icon name="search" size={15} />
+            <span className="sr-only">Sənəd adı, göndərən və ya DX nömrəsi</span>
+            <input type="search" value={filter.q} onChange={(e) => patchFilter({ q: e.target.value })} placeholder="Sənəd adı, göndərən və ya DX nömrəsi" />
+          </label>
+          <label className="field-inline">
+            <span className="field-cap">Son tarix</span>
+            <select className="select" value={filter.preset} onChange={(e) => patchFilter({ preset: e.target.value as DeadlinePreset })}>
+              {DEADLINE_PRESETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          {filter.preset === "custom" && (
+            <span className="date-range">
+              <label className="field-inline">
+                <span className="field-cap">Başlanğıc</span>
+                <input type="date" className="select" value={filter.from} max={filter.to || undefined} onChange={(e) => patchFilter({ from: e.target.value })} />
+              </label>
+              <label className="field-inline">
+                <span className="field-cap">Son</span>
+                <input type="date" className="select" value={filter.to} min={filter.from || undefined} onChange={(e) => patchFilter({ to: e.target.value })} />
+              </label>
+            </span>
+          )}
+          <label className="field-inline sort-mobile">
+            <span className="field-cap">Sıralama</span>
+            <select className="select" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="deadline">Son tarixə görə</option>
+              <option value="received">Daxil olma vaxtına görə</option>
+            </select>
+          </label>
+          {filtering && (
+            <button className="btn btn-ghost btn-sm" onClick={() => patchFilter(EMPTY_FILTER)}><Icon name="x" size={14} />Təmizlə</button>
+          )}
+          {filtering && rows && <span className="filter-count" role="status">{rows.length} sənəd</span>}
         </div>
 
         {visibleDepts.length > 0 && (
@@ -260,19 +326,36 @@ export default function InboxPage() {
             <button className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>Ləğv et</button>
           </div>
         )}
-        {error && <div className="empty" style={{ color: "var(--danger)" }}>Siyahı açılmadı. Səhifəni yeniləyin.</div>}
-        {!error && rows && rows.length === 0 && tab === "review" && !search && !urgentOnly && !deptFilter && (
+        {error && (
+          <div className="empty" role="alert">
+            <span className="empty-icon bad"><Icon name="alert" size={22} /></span>
+            <strong>Siyahı açılmadı</strong>
+            {error}
+            <button className="btn btn-sm" onClick={load}>Yenidən yüklə</button>
+          </div>
+        )}
+        {!error && rows && rows.length === 0 && tab === "review" && !narrowed && (
           <AllDone stats={stats} onShowSent={() => setTab("done")} />
         )}
-        {!error && rows && rows.length === 0 && !(tab === "review" && !search && !urgentOnly && !deptFilter) && (
+        {!error && rows && rows.length === 0 && !(tab === "review" && !narrowed) && (
           <div className="empty">
-            <strong>{search || urgentOnly || deptFilter ? "Heç nə tapılmadı" : tab === "review" ? "Gözləyən sənəd yoxdur" : "Hələ sənəd yoxdur"}</strong>
-            {tab === "review" && !search && !urgentOnly && !deptFilter ? "Yeni məktub gələndə burada görünəcək." : "Başqa filtr seçin."}
+            <span className="empty-icon"><Icon name={narrowed ? "search" : "inbox"} size={22} /></span>
+            <strong>{narrowed ? "Heç nə tapılmadı" : "Hələ sənəd yoxdur"}</strong>
+            {narrowed ? "Axtarış sözünü və ya tarixi dəyişin." : "Yeni məktub gələndə burada görünəcək."}
+            {narrowed && <button className="btn btn-sm" onClick={resetAll}>Filtrləri sıfırla</button>}
           </div>
         )}
         {!error && rows && rows.length > 0 && (
           <div className="table-wrap handoff">
-            <table className={`tbl ${selected.size ? "has-bulkbar" : ""}`}>
+            {showSelect && (
+              <label className="select-all-mobile">
+                <input type="checkbox" className="cbx" checked={allSelected}
+                  ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                  onChange={() => setSelected(allSelected ? new Set() : new Set(selectable.map((d) => d.id)))} />
+                Hamısını seç
+              </label>
+            )}
+            <table className={`tbl tbl-docs ${selected.size ? "has-bulkbar" : ""}`}>
               <thead>
                 <tr>
                   {showSelect && (
@@ -295,7 +378,7 @@ export default function InboxPage() {
                     kbd={i === cursor} leaving={leaving.has(d.id)} fresh={fresh.has(d.id)}
                     showSelect={showSelect} showStatus={showStatus} showSampleTag={!allSamples}
                     selected={selected.has(d.id)} onToggle={() => toggle(d.id)}
-                    onOpen={() => open(d.id)} onQuick={() => quickApprove(d)} />
+                    onOpen={() => open(d.id)} onQuick={() => quickApprove(d)} onChanged={load} />
                 ))}
               </tbody>
             </table>
@@ -307,10 +390,10 @@ export default function InboxPage() {
   );
 }
 
-function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, showSampleTag, selected, onToggle, onOpen, onQuick }: {
+function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, showSampleTag, selected, onToggle, onOpen, onQuick, onChanged }: {
   d: Doc; index: number; step: string; kbd: boolean; leaving: boolean; fresh: boolean;
   showSelect: boolean; showStatus: boolean; showSampleTag: boolean; selected: boolean;
-  onToggle: () => void; onOpen: () => void; onQuick: () => void;
+  onToggle: () => void; onOpen: () => void; onQuick: () => void; onChanged: () => void;
 }) {
   const dept = currentDept(d);
   const dec = d.decision;
@@ -324,13 +407,13 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
           {approvable(d) && <input type="checkbox" className="cbx" checked={selected} onChange={onToggle} aria-label={`Seç: ${d.title}`} />}
         </td>
       )}
-      <td>
+      <td className="c-doc">
         <div className="cell-doc">
           <FileTile d={d} />
           <div className="cell-main">
             <a href={`/documents/${d.id}`} className="cell-title" title={d.title} onClick={(e) => { e.preventDefault(); onOpen(); }}>{d.title}</a>
             <div className="cell-sub">
-              <span className="trunc">{d.sender ?? d.original_filename ?? "—"}</span>
+              <span className="trunc">{senderOf(d)}</span>
               <span className="sep">·</span>
               <span>{d.intake_number}</span>
               {d.urgency === "Təcili" && <span className="tag-urgent">Təcili</span>}
@@ -339,7 +422,7 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
           </div>
         </div>
       </td>
-      <td>
+      <td className="c-dept">
         {d.status === "processing" ? (
           <span className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="spinner" />{STEP_LABEL[step] ?? "Oxunur"}</span>
         ) : dept ? (
@@ -356,11 +439,13 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
               </span>
             )}
           </span>
+        ) : d.status === "pending_review" ? (
+          <span className="muted" title={d.error ?? undefined}>Şöbəni seçin</span>
         ) : (
           <span className="muted">—</span>
         )}
       </td>
-      <td>
+      <td className="c-due">
         {cd ? (
           <span className={`cd cd-${d.status === "sent" || d.status === "routed" ? "ok" : cd.level}`}>
             <span className="cd-main">{d.status === "sent" || d.status === "routed" ? cd.sub : cd.main}</span>
@@ -368,8 +453,9 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
           </span>
         ) : <span className="muted">—</span>}
       </td>
-      {showStatus && <td><Status d={d} /></td>}
+      {showStatus && <td className="c-status"><Status d={d} /></td>}
       <td className="row-actions" onClick={(e) => e.stopPropagation()}>
+        {d.status === "processing" && <RunControls id={d.id} title={d.title} compact onCancelled={onChanged} onDiscarded={onChanged} />}
         {approvable(d) && (
           <button className="quick" onClick={onQuick} title={`Təsdiqlə: ${dec!.department!.name} şöbəsinə göndər`} aria-label={`Təsdiqlə: ${dec!.department!.name} şöbəsinə göndər`}>
             <Icon name="check" size={15} width={2.5} />
