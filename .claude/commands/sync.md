@@ -1,12 +1,12 @@
 ---
-description: Bring the latest main into my personal branch and resolve conflicts file by file, asking before choosing a side.
+description: Bring the latest main into my area branch and resolve conflicts file by file, asking before choosing a side.
 disable-model-invocation: true
 allowed-tools: "Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git branch *) Bash(git fetch *)"
 ---
 
 Bring the latest `main` into my branch.
 
-1. Run `git branch --show-current`. It must be my personal branch, not `main`. If not, stop and tell me.
+1. Run `git branch --show-current`. It must be an area branch (`front`, `back`, `ml`, `design`, `infra`), not `main`. If not, stop and tell me.
 2. Run `git status`. If there are uncommitted changes, stop and ask me whether to commit them first (with `/finish-task` or a plain commit). Do not use `git stash`; on the lead's laptop several folders share one stash list.
 3. Run `git pull --no-rebase origin main`. Never rebase and never force-push.
 4. If it merged cleanly, show me the list of new commits from `git log --oneline -10` and ask before running `git push`.

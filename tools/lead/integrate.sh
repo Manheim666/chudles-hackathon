@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-ALL=(asif-habilov ayhan yunis asif-hajizada)
+ALL=(front back ml design infra)
 QUICK=0
 PICK=()
 for a in "$@"; do
