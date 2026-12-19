@@ -33,6 +33,8 @@ class Settings:
     model_name: str = os.getenv("MODEL_NAME", "gemma4:e4b")
     ollama_timeout: float = float(os.getenv("OLLAMA_TIMEOUT", "240"))
     main_temperature: float = float(os.getenv("MAIN_TEMPERATURE", "0.1"))
+    vision_page_timeout: float = float(os.getenv("VISION_PAGE_TIMEOUT", "90"))
+    tesseract_cmd: str = os.getenv("TESSERACT_CMD", "tesseract")
     ml_url: str = os.getenv("ML_URL", "http://localhost:8001").rstrip("/")
     upload_dir: Path = DATA_DIR / "uploads"
     imap_host: str = os.getenv("IMAP_HOST", "")

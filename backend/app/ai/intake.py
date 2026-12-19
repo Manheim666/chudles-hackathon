@@ -4,18 +4,27 @@ Order of preference:
 - .txt/.eml/.docx: plain text.
 - .pdf: embedded text if the PDF is digital; if it is a scan (no text layer),
   render pages to images with pdf2image + Poppler, or else take the embedded page images.
-- .jpg/.png: send the image itself; Gemma 4 reads images. If the model build
-  can't, the pipeline falls back to Tesseract OCR (needs the `aze` pack).
+- .jpg/.png: the image itself.
+Images are read by Tesseract OCR (`aze` pack) first; the pipeline asks the vision model
+page by page only when the OCR text does not look readable.
 """
 import base64
 import email
+import importlib.util
+import io
+import logging
+import re
 from dataclasses import dataclass, field
 from email import policy
 from pathlib import Path
 
+from ..config import settings
+
+log = logging.getLogger(__name__)
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 TEXT_EXT = {".txt", ".md"}
 MAX_PAGES = 4
+MAX_IMAGE_SIDE = 1600
 
 
 @dataclass
@@ -73,11 +82,32 @@ def read_file(path: Path) -> Intake:
     return Intake(note=f"Dəstəklənməyən fayl növü: {ext}")
 
 
+def _as_png(image) -> bytes:
+    image = image.convert("L" if image.mode in ("1", "L", "LA", "I", "I;16") else "RGB")
+    image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    return buf.getvalue()
+
+
 def _page_images(page) -> list[tuple[str, bytes]]:
+    if importlib.util.find_spec("PIL") is None:
+        return _jpeg_page_images(page)
+    found = []
     try:
-        return [(Path(img.name).suffix.lower() or ".png", img.data) for img in page.images]
-    except Exception:
-        pass
+        count = len(page.images)
+    except Exception as e:
+        log.warning("page images could not be listed: %r", e)
+        return _jpeg_page_images(page)
+    for i in range(count):
+        try:
+            found.append((".png", _as_png(page.images[i].image)))
+        except Exception as e:
+            log.warning("page image %s skipped: %r", i, e)
+    return found or _jpeg_page_images(page)
+
+
+def _jpeg_page_images(page) -> list[tuple[str, bytes]]:
     resources = page.get("/Resources")
     xobjects = resources.get_object().get("/XObject") if resources else None
     found = []
@@ -103,18 +133,27 @@ def _embedded_page_images(path: Path, reader) -> Intake:
         out.image_paths.append(p)
         out.images_b64.append(_b64(data))
     if not out.images_b64:
-        out.note = "Skan edilmiş PDF: səhifə şəkilləri çıxarıla bilmədi (pdf2image və ya Pillow lazımdır)"
+        out.note = "Skan edilmiş PDF: səhifə şəkilləri çıxarıla bilmədi"
     return out
 
 
 def tesseract_ocr(paths: list[Path]) -> str | None:
-    """Fallback OCR. Returns None when Tesseract isn't available."""
     try:
         import pytesseract
         from PIL import Image
     except ImportError:
+        log.warning("Tesseract OCR skipped: pytesseract or Pillow is not installed")
         return None
+    pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
     try:
-        return "\n".join(pytesseract.image_to_string(Image.open(p), lang="aze") for p in paths)
-    except Exception:
+        text = "\n".join(pytesseract.image_to_string(Image.open(p), lang="aze+eng") for p in paths)
+    except Exception as e:
+        log.warning("Tesseract OCR failed: %r", e)
         return None
+    return text.strip() or None
+
+
+def looks_readable(text: str | None) -> bool:
+    words = re.findall(r"[^\W\d_]{3,}", text or "")
+    letters = len(re.sub(r"\s", "", text or ""))
+    return len(words) >= 15 and sum(map(len, words)) >= 0.6 * letters

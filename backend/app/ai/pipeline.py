@@ -21,6 +21,7 @@ from .ollama_client import AIUnavailable, chat, chat_json
 log = logging.getLogger(__name__)
 MAX_CHARS = 12000
 ML_TIMEOUT_S = 90
+VISION_PROMPT = "Şəkildəki sənədin tam mətnini olduğu kimi köçür. Yalnız mətni yaz, izah əlavə etmə."
 
 _queue: asyncio.Queue[int] = asyncio.Queue()
 _queued: set[int] = set()
@@ -93,14 +94,30 @@ async def classify(text: str) -> dict | None:
         return None
 
 
-def _user_message(text: str, images: list[str]) -> dict:
+def _user_message(text: str) -> dict:
+    return {"role": "user", "content": f"Sənəd:\n\n{text[:MAX_CHARS]}"}
+
+
+async def _read_scan(db, doc: Document, image_paths: list[Path], images: list[str]) -> str:
+    ocr = await asyncio.to_thread(intake.tesseract_ocr, image_paths)
+    if intake.looks_readable(ocr):
+        add_event(db, doc.id, "Sistem", "Skan Tesseract OCR ilə oxundu")
+        return ocr
+    pages = []
+    for number, image in enumerate(images, 1):
+        try:
+            pages.append(await chat([{"role": "user", "content": VISION_PROMPT, "images": [image]}],
+                                    timeout=settings.vision_page_timeout, num_predict=2048))
+        except AIUnavailable as e:
+            log.warning("vision model could not read page %s of document %s: %s", number, doc.id, e)
+    text = "\n\n".join(page.strip() for page in pages if page and page.strip())
     if text:
-        return {"role": "user", "content": f"Sənəd:\n\n{text[:MAX_CHARS]}"}
-    return {
-        "role": "user",
-        "content": "Şəkildəki sənədi diqqətlə oxu. full_text sahəsinə sənədin tam mətnini köçür.",
-        "images": images,
-    }
+        add_event(db, doc.id, "Sistem", "Skan model ilə səhifə-səhifə oxundu")
+        return text
+    if ocr:
+        add_event(db, doc.id, "Sistem", "Skan aydın oxunmadı, Tesseract mətni istifadə olundu")
+        return ocr
+    raise AIUnavailable("Skandan mətn çıxarmaq mümkün olmadı: nə Tesseract OCR, nə də model oxuya bildi")
 
 
 async def process(doc_id: int) -> None:
@@ -128,34 +145,18 @@ async def process(doc_id: int) -> None:
             db.commit()
         if not doc.text and not images:
             raise AIUnavailable(note or "Sənəddən mətn çıxarmaq mümkün olmadı")
+        if not doc.text:
+            doc.text = await _read_scan(db, doc, image_paths, images)
+            db.commit()
         await _data(doc, "ocr", text=(doc.text or "")[:MAX_CHARS], is_image=bool(images))
 
         # 2. Extraction + classification in one structured call
         await _step(db, doc, "extract")
         system = {"role": "system", "content": prompts.system_prompt(depts)}
         schema = prompts.extraction_schema(names)
-        if images:
-            schema["properties"]["full_text"] = {"type": "string"}
-            schema["required"].append("full_text")
-        try:
-            main = await chat_json([system, _user_message(doc.text, images)], schema,
-                                   temperature=settings.main_temperature)
-        except AIUnavailable as e:
-            if not images:
-                raise
-            # Model build may not accept images: fall back to Tesseract and send text only.
-            ocr = await asyncio.to_thread(intake.tesseract_ocr, image_paths)
-            if not ocr:
-                raise AIUnavailable(f"Model şəkli oxuya bilmədi, Tesseract OCR da mövcud deyil ({e})")
-            doc.text, images = ocr, []
-            add_event(db, doc.id, "Sistem", "Model şəkli oxuya bilmədi, Tesseract OCR istifadə olundu")
-            schema = prompts.extraction_schema(names)
-            main = await chat_json([system, _user_message(doc.text, [])], schema,
-                                   temperature=settings.main_temperature)
+        main = await chat_json([system, _user_message(doc.text)], schema, temperature=settings.main_temperature)
         if main.get("department") not in names:
             raise AIUnavailable("Model naməlum şöbə qaytardı")
-        if images and main.get("full_text"):
-            doc.text = main["full_text"]
 
         doc.title = (main.get("subject") or "")[:300] or doc.title
         doc.doc_type = main.get("doc_type")
