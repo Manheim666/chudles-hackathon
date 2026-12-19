@@ -38,7 +38,7 @@ claude
 
 Run it from the repo folder. Claude Code asks once:
 
-- to trust the project hooks in `.claude/settings.json`: accept. This is how new GitHub activity reaches Claude before each prompt.
+- to trust the project hooks in `.claude/settings.json`: accept. This is how the Notion Activity log reaches Claude before each prompt.
 - to use the project MCP server `notion` from `.mcp.json`: approve it.
 
 Then type `/mcp` inside Claude, pick `notion`, and log in to Notion in the browser. Pick the workspace "The Chudles". You do this once.
@@ -91,6 +91,7 @@ sequenceDiagram
 | Symptom | Fix |
 |---|---|
 | `updates.py` says `gh` is not logged in | Run `gh auth login` again. |
+| Updates say "Source: GitHub (Notion not set up or unreachable)" | Run the `team.py setup` line from Asif Habilov, then `python3 tools/team/updates.py --all` should say "Source: the Notion Activity log". |
 | No updates at the top of prompts | Run `claude` from the repo root and accept the project hooks; check `/hooks`. |
 | Claude cannot reach Notion | Run `/mcp`, pick `notion`, log in again. Make sure you accepted the Notion page invite. |
 | Notion is down | Comment on the GitHub issue and mention the person's login instead. |

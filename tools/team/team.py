@@ -107,17 +107,17 @@ def inbox(c, who):
     return [r for r in rows if sel(r["properties"].get("From", {})) != who]
 
 
-def notes_since(c, who, since):
-    body = {
-        "filter": {"and": [
-            {"property": "Kind", "select": {"equals": "note"}},
-            {"timestamp": "created_time", "created_time": {"after": since}},
-        ]},
-        "sorts": [{"timestamp": "created_time", "direction": "ascending"}],
-        "page_size": 50,
-    }
+def activity_since(c, who, since, only_notes=False):
+    conds = [{"timestamp": "created_time", "created_time": {"on_or_after": since}}]
+    if only_notes:
+        conds.append({"property": "Kind", "select": {"equals": "note"}})
+    body = {"filter": {"and": conds}, "sorts": [{"timestamp": "created_time", "direction": "ascending"}], "page_size": 100}
     rows = call(c, "POST", f"/databases/{c['activity']}/query", body, timeout=6)["results"]
     return [r for r in rows if sel(r["properties"].get("Who", {})) != who]
+
+
+def notes_since(c, who, since):
+    return activity_since(c, who, since, only_notes=True)
 
 
 def fmt_question(r):
@@ -125,9 +125,16 @@ def fmt_question(r):
     return f"[{r['id'][:8]}] {sel(p.get('From', {}))} -> {sel(p.get('To', {}))} ({sel(p.get('Kind', {})) or 'ask'}): {plain(p.get('Question', {}))}"
 
 
-def fmt_note(r):
+def fmt_activity(r):
     p = r["properties"]
-    return f"{r['created_time'][11:16]} {sel(p.get('Who', {}))} (note): {plain(p.get('What', {}))}"
+    line = f"{r['created_time'][11:16]} {sel(p.get('Who', {}))} ({sel(p.get('Kind', {})) or 'note'}): {plain(p.get('What', {}))}"
+    details = " ".join(plain(p.get("Details", {})).split())
+    if details:
+        line += " | " + (details if len(details) <= 200 else details[:199] + "…")
+    return line
+
+
+fmt_note = fmt_activity
 
 
 def find_page(c, short):

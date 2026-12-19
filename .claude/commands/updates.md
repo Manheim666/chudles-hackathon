@@ -9,7 +9,7 @@ On Windows use `python` instead of `python3`.
 
 1. Run `git branch --show-current`. My role is the branch name.
 2. Find my current task: `gh issue list --assignee @me --label status:in-progress`. If there is none, say so and summarise for my role in general.
-3. Run `python3 tools/team/updates.py --all` to get the last 30 GitHub events.
+3. Run `python3 tools/team/updates.py --all` to get the last 6 hours of the Notion Activity log (GitHub if Notion is not set up).
 4. Run `python3 tools/team/team.py inbox` for open Questions addressed to my role or to `everyone`. If it says Notion is not set up, read them through the Notion MCP server instead, or go on with GitHub only.
 5. Run `git fetch origin main` and `git log --oneline HEAD..origin/main` to see what is on `main` that my branch does not have yet.
 6. Give me a short summary in three parts:

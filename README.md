@@ -10,7 +10,7 @@ Team repo for The Chudles at the BSU hackathon.
 | [PROMPTING.md](PROMPTING.md) | Everyone: how to prompt Claude Code well, ready prompts per role, and the team slash commands |
 | [REVIEWING.md](REVIEWING.md) | Lead: review, merge, take only parts of a PR |
 | [tools/lead/integrate.sh](tools/lead/integrate.sh) | Lead: merge every member branch locally and run everything together before merging on GitHub |
-| [tools/team/updates.py](tools/team/updates.py) | Shows each Claude session what teammates did on GitHub since the last prompt; run with `--all` to see the last 30 events |
+| [tools/team/updates.py](tools/team/updates.py) | Hook: shows each Claude session the new Notion Activity log rows and open questions from teammates since the last prompt (GitHub as fallback); `--all` shows the last 6 hours |
 | Notion HQ page | Questions, decisions, API contract, activity log and team log (link in the team chat) |
 
 Branches: `main` is protected and changes only through reviewed pull requests. Each person works on their own long-lived branch (`asif-habilov`, `asif-hajizada`, `ayhan`, `yunis`) and opens pull requests from it into `main`. The lead merges with a merge commit, so the branches stay.
