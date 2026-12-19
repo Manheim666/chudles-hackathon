@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, currentDept, type Health, type ParsedSearch, type Stats } from "@/lib/api";
+import { api, configureAuth, currentDept, type Health, type ParsedSearch, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { initials, readSession, roleLabel, saveSession, subscribeSession } from "@/lib/session";
 import { CommandPalette } from "./CommandPalette";
 import { Glide } from "./Glide";
 import { Icon } from "./Icon";
 import { LogoMark } from "./Logo";
+
+configureAuth({ token: () => readSession()?.token ?? null, onExpired: () => saveSession(null) });
 
 export type Toast = {
   id: number;
@@ -57,7 +59,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const nextId = useRef(1);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, () => "light");
   const session = useSyncExternalStore(subscribeSession, readSession, () => undefined);
-  const open = path.startsWith("/send") || path.startsWith("/login");
+  const open = path.startsWith("/send") || path.startsWith("/login") || path.startsWith("/lms");
 
   useEffect(() => {
     if (session === null && !open) router.replace("/login");
@@ -121,6 +123,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   else if (health && !health.ollama) banner = "AI köməkçi hazırda işləmir — şöbəni özünüz seçə bilərsiniz.";
   else if (health && !health.model_available) banner = `AI modeli yüklənməyib (${health.model}) — şöbəni özünüz seçə bilərsiniz.`;
 
+  if (path.startsWith("/lms")) return <>{children}</>;
   if (open) return <main className="student">{children}</main>;
   if (!session) return <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}><div className="app" hidden>{children}</div></Ctx.Provider>;
 

@@ -57,7 +57,15 @@ def create_department(body: DepartmentIn, db: Session = Depends(get_db)):
     return _dept_out(d)
 
 
+class ExecutorIn(BaseModel):
+    id: int | None = None
+    name: str = Field(min_length=2, max_length=120)
+    title: str = Field(default="", max_length=120)
+
+
 class DepartmentPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    executors: list[ExecutorIn] | None = None
     description: str | None = None
     keywords: str | None = None
     head: str | None = None
@@ -70,10 +78,29 @@ def update_department(dept_id: int, body: DepartmentPatch, db: Session = Depends
     d = db.get(Department, dept_id)
     if not d:
         raise HTTPException(404, "Şöbə tapılmadı")
-    for k, v in body.model_dump(exclude_none=True).items():
+    if body.name and body.name != d.name and db.scalar(select(Department.id).where(Department.name == body.name)):
+        raise HTTPException(400, "Bu adda şöbə artıq var")
+    for k, v in body.model_dump(exclude_none=True, exclude={"executors"}).items():
         setattr(d, k, v)
+    if body.executors is not None:
+        _replace_executors(d, body.executors, db)
     db.commit()
     return _dept_out(d)
+
+
+def _replace_executors(d: Department, wanted: list[ExecutorIn], db: Session) -> None:
+    current = {e.id: e for e in d.executors}
+    kept = {e.id for e in wanted if e.id in current}
+    for gone in (e for i, e in current.items() if i not in kept):
+        if db.scalar(select(Assignment.id).where(Assignment.executor_id == gone.id).limit(1)):
+            raise HTTPException(400, f"{gone.name} artıq sənədlərə təyin olunub, silmək olmaz")
+        d.executors.remove(gone)
+        db.delete(gone)
+    for e in wanted:
+        if e.id in current:
+            current[e.id].name, current[e.id].title = e.name.strip(), e.title.strip()
+        else:
+            d.executors.append(Executor(name=e.name.strip(), title=e.title.strip()))
 
 
 class SettingsIn(BaseModel):

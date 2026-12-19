@@ -13,6 +13,15 @@ DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
 
+def _jwt_secret() -> str:
+    if os.getenv("JWT_SECRET"):
+        return os.environ["JWT_SECRET"]
+    path = DATA_DIR / "jwt_secret"
+    if not path.exists():
+        path.write_text(secrets.token_hex(32))
+    return path.read_text().strip()
+
+
 def _list(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
@@ -34,7 +43,7 @@ class Settings:
     imap_password: str = os.getenv("IMAP_PASSWORD", "")
     imap_folder: str = os.getenv("IMAP_FOLDER", "INBOX")
     imap_limit: int = int(os.getenv("IMAP_LIMIT", "20"))
-    jwt_secret: str = os.getenv("JWT_SECRET") or secrets.token_hex(32)
+    jwt_secret: str = field(default_factory=_jwt_secret)
     jwt_ttl_minutes: int = int(os.getenv("JWT_TTL_MINUTES", "480"))
     cors_origins: list[str] = field(default_factory=lambda: _list(os.getenv("CORS_ORIGINS", "http://localhost:3000")))
 
