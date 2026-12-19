@@ -12,6 +12,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor, User
 from ..services import active_departments, serialize_document
+from .auth import require_admin
 
 router = APIRouter(tags=["admin"])
 
@@ -45,7 +46,7 @@ class DepartmentIn(BaseModel):
 
 
 @router.post("/departments")
-def create_department(body: DepartmentIn, db: Session = Depends(get_db)):
+def create_department(body: DepartmentIn, _: User = Depends(require_admin), db: Session = Depends(get_db)):
     if db.scalar(select(Department).where(Department.name == body.name)):
         raise HTTPException(400, "Bu adda şöbə artıq var")
     d = Department(**body.model_dump(exclude={"executors"}))
@@ -74,7 +75,8 @@ class DepartmentPatch(BaseModel):
 
 
 @router.patch("/departments/{dept_id}")
-def update_department(dept_id: int, body: DepartmentPatch, db: Session = Depends(get_db)):
+def update_department(dept_id: int, body: DepartmentPatch, _: User = Depends(require_admin),
+                      db: Session = Depends(get_db)):
     d = db.get(Department, dept_id)
     if not d:
         raise HTTPException(404, "Şöbə tapılmadı")
@@ -105,7 +107,7 @@ def _replace_executors(d: Department, wanted: list[ExecutorIn], db: Session) -> 
             d.executors.append(Executor(name=e.name.strip(), title=e.title.strip()))
 
 
-@router.get("/settings")
+@router.get("/settings", dependencies=[Depends(require_admin)])
 def get_settings():
     return {"model_name": settings.model_name}
 
