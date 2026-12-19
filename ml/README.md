@@ -3,8 +3,8 @@
 Routes a letter's text to one of the departments in `taxonomy.yaml`.
 
 1. TF-IDF + logistic regression decides when its confidence is at least 0.7.
-2. Otherwise gemma4:e4b (Ollama) decides.
-3. If gemma4's confidence is below 0.9, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
+2. Otherwise gemma4:e4b (Ollama) decides. It sees the 4 most similar labelled training letters as examples.
+3. If gemma4's confidence is below 0.99, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
 
 Results on the frozen test set are in `docs/metrics/`.
 
@@ -16,7 +16,7 @@ ollama pull gemma4:e4b
 uvicorn --app-dir ml service:app --port 8001
 ```
 
-The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). The file is not in git, because it is trained on the organizer letters. Build it on the lead's laptop with `ml/eval/score_test.py` and copy it over.
+The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). The file is not in git, because it holds the text of the organizer training letters (they are the LLM's examples). Do not share it outside the team. Build it on the lead's laptop with `ml/eval/score_test.py` and copy it over.
 
 ## Contract (C2)
 
