@@ -22,8 +22,10 @@ from .auth import require_user
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx", ".txt", ".eml"}
-SOURCES = {"email", "scanner", "eds", "upload", "phone"}
+SOURCES = {"email": "e-poçt", "scanner": "skaner", "eds": "elektron sənəd sistemi", "upload": "kompüterdən yükləmə",
+           "phone": "telefon", "lms": "tələbə portalı"}
 MAX_UPLOAD_MB = 10
+MAX_TEXT_CHARS = 200_000
 
 
 def _not_processing(doc: Document) -> None:
@@ -47,6 +49,8 @@ async def upload(
 ):
     if not file and not (text and text.strip()):
         raise HTTPException(400, "Fayl və ya mətn göndərin")
+    if text and len(text) > MAX_TEXT_CHARS:
+        raise HTTPException(413, "Mətn çox uzundur.")
     if file and Path(file.filename or "").suffix.lower() not in ALLOWED:
         raise HTTPException(400, f"Dəstəklənməyən fayl növü: {Path(file.filename or '').suffix.lower() or 'naməlum'}")
     data = await file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1) if file else None
@@ -74,7 +78,7 @@ async def _intake(db: Session, *, source: str, filename: str | None = None, data
         doc.title = first if len(first) <= 70 else first[:70].rsplit(" ", 1)[0] + "…"
     db.add(doc)
     db.flush()
-    add_event(db, doc.id, "Sistem", f"Sənəd qəbul edildi ({doc.source})")
+    add_event(db, doc.id, "Sistem", f"Sənəd qəbul edildi ({SOURCES.get(doc.source, doc.source)})")
     if note:
         add_event(db, doc.id, "Sistem", note.replace("\n", " · "))
     db.commit()

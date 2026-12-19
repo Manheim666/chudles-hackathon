@@ -1,4 +1,4 @@
-import hashlib, json, re, sys, threading, unicodedata, urllib.request
+import hashlib, json, os, re, sys, threading, unicodedata, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -7,7 +7,7 @@ from ingest import chunk_folder
 OLLAMA = "http://localhost:11434"
 EMBED_MODEL = "bge-m3"
 TOP_K = 3
-KEEP_ALIVE = "24h"
+KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "24h")
 MAX_ANSWER_TOKENS = 400
 CHAT_TIMEOUT = 8
 

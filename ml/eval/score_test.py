@@ -76,7 +76,7 @@ def main():
     report = [f"# Router results on the frozen test set", "",
               f"Commit `{commit}`, test set sha256 `{test_hash}`, scored once with `ml/eval/score_test.py`.",
               f"Classifier: TF-IDF + logistic regression (group-weighted), threshold {bundle['classifier_threshold']}; "
-              f"LLM: {bundle['llm_model']} via Ollama with 4 retrieved examples; a letter goes to Karguzar when that answer and a zero-shot answer disagree.",
+              f"LLM: {bundle['llm_model']} via Ollama, one call with 4 retrieved examples; a letter goes to Karguzar when its confidence is below {bundle['llm_threshold']}.",
               "Labels are the topic map in `data/prepare/label_cases.py` (an assumption, not BSU's real routing).", ""]
     report += evaluate("Frozen test set, digital letters", [r["case_key"] for r in test],
                        [normalize(text[r["case_key"]]) for r in test], [r["label"] for r in test], bundle)

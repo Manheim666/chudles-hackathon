@@ -40,7 +40,7 @@ export function StudentRequests({ profile }: { profile?: Person }) {
     try {
       const fd = new FormData();
       fd.set("text", buildText(tpl, p, v, [], new Date()));
-      fd.set("source", "upload");
+      fd.set("source", "lms");
       const r = await api.upload(fd);
       setSent({ intake: r.intake_number });
     } catch (err) {
