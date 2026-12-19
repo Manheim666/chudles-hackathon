@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const API = "http://localhost:8001";
+const API = `http://localhost:${process.env.E2E_API_PORT ?? 8001}`;
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -8,13 +8,13 @@ const pages = ["/login", "/send", "/", "/upload", "/admin", "/documents/first"];
 
 for (const path of pages) {
   test(`phone width: ${path} does not scroll sideways`, async ({ page, request }) => {
+    const session = await (await request.post(`${API}/auth/login`, { data: { username: "admin", password: "admin" } })).json();
     if (path !== "/login" && path !== "/send") {
-      const session = await (await request.post(`${API}/auth/login`, { data: { username: "admin", password: "admin" } })).json();
       await page.addInitScript((s) => localStorage.setItem("session", JSON.stringify(s)), session);
     }
     let target = path;
     if (path === "/documents/first") {
-      const docs = await (await request.get(`${API}/documents`)).json();
+      const docs = await (await request.get(`${API}/documents`, { headers: { Authorization: `Bearer ${session.token}` } })).json();
       target = `/documents/${docs[0].id}`;
     }
     await page.goto(target);

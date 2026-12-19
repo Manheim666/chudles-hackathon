@@ -1,9 +1,11 @@
 import asyncio
 import imaplib
+import time
 import uuid
+from collections import defaultdict, deque
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import delete, or_, select
@@ -17,15 +19,29 @@ from ..db import get_db
 from ..models import Assignment, Correction, Department, Document, Executor, User
 from ..services import add_event, next_intake_number, serialize_document
 from ..ws import hub
-from .auth import require_user
+from .auth import decode_token, require_user
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+staff = [Depends(require_user)]
 
 ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx", ".txt", ".eml"}
 SOURCES = {"email": "e-poçt", "scanner": "skaner", "eds": "elektron sənəd sistemi", "upload": "kompüterdən yükləmə",
            "phone": "telefon", "lms": "tələbə portalı"}
 MAX_UPLOAD_MB = 10
 MAX_TEXT_CHARS = 200_000
+PUBLIC_UPLOADS_PER_MINUTE = 20
+_uploaded_at: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _too_many_uploads(ip: str) -> bool:
+    now = time.monotonic()
+    times = _uploaded_at[ip]
+    while times and now - times[0] >= 60:
+        times.popleft()
+    if len(times) >= PUBLIC_UPLOADS_PER_MINUTE:
+        return True
+    times.append(now)
+    return False
 
 
 def _not_processing(doc: Document) -> None:
@@ -42,11 +58,16 @@ def _get(db: Session, doc_id: int) -> Document:
 
 @router.post("")
 async def upload(
+    request: Request,
     file: UploadFile | None = File(None),
     text: str | None = Form(None),
     source: str = Form("upload"),
+    authorization: str = Header(default=""),
     db: Session = Depends(get_db),
 ):
+    signed_in = bool(decode_token(authorization.removeprefix("Bearer ").strip()))
+    if not signed_in and _too_many_uploads(request.client.host if request.client else ""):
+        raise HTTPException(429, "Çox sənəd göndərdiniz. Bir dəqiqə sonra yenidən yoxlayın.")
     if not file and not (text and text.strip()):
         raise HTTPException(400, "Fayl və ya mətn göndərin")
     if text and len(text) > MAX_TEXT_CHARS:
@@ -88,7 +109,7 @@ async def _intake(db: Session, *, source: str, filename: str | None = None, data
     return doc
 
 
-@router.post("/fetch-email")
+@router.post("/fetch-email", dependencies=staff)
 async def fetch_email(db: Session = Depends(get_db)):
     """Turn every unread message in the mailbox into documents, then mark those messages read."""
     if not mail.configured():
@@ -113,7 +134,7 @@ async def fetch_email(db: Session = Depends(get_db)):
     return {"messages": len(messages), "documents": len(ids), "skipped": skipped}
 
 
-@router.get("")
+@router.get("", dependencies=staff)
 def list_documents(
     tab: str = "all",
     department: str | None = None,
@@ -156,13 +177,15 @@ def list_documents(
     return out
 
 
-@router.get("/{doc_id}")
+@router.get("/{doc_id}", dependencies=staff)
 def get_document(doc_id: int, db: Session = Depends(get_db)):
     return serialize_document(_get(db, doc_id), db, full=True)
 
 
 @router.get("/{doc_id}/file")
-def get_file(doc_id: int, db: Session = Depends(get_db)):
+def get_file(doc_id: int, token: str = "", db: Session = Depends(get_db)):
+    if (decode_token(token) or {}).get("file") != doc_id:
+        raise HTTPException(401, "Faylın linki etibarsızdır və ya vaxtı bitib")
     doc = _get(db, doc_id)
     if not doc.file_path or not Path(doc.file_path).exists():
         raise HTTPException(404, "Fayl yoxdur")
@@ -200,7 +223,7 @@ def _approve(db: Session, doc: Document, body: ApproveIn) -> None:
     add_event(db, doc.id, body.user, f"Təsdiqləndi və göndərildi: {dept.name}")
 
 
-@router.post("/{doc_id}/approve")
+@router.post("/{doc_id}/approve", dependencies=staff)
 async def approve(doc_id: int, body: ApproveIn, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
     _not_processing(doc)
@@ -217,7 +240,7 @@ class BulkIn(BaseModel):
     user: str = "Kargüzar"
 
 
-@router.post("/bulk-approve")
+@router.post("/bulk-approve", dependencies=staff)
 async def bulk_approve(body: BulkIn, db: Session = Depends(get_db)):
     done = []
     for doc_id in body.ids:
@@ -240,7 +263,7 @@ class ReopenIn(BaseModel):
     user: str = "Kargüzar"
 
 
-@router.post("/{doc_id}/reopen")
+@router.post("/{doc_id}/reopen", dependencies=staff)
 async def reopen(doc_id: int, body: ReopenIn, db: Session = Depends(get_db)):
     """Undo a send: back to the review queue. Drops the correction that send created."""
     doc = _get(db, doc_id)
@@ -256,7 +279,7 @@ async def reopen(doc_id: int, body: ReopenIn, db: Session = Depends(get_db)):
     return serialize_document(doc, db, full=True)
 
 
-@router.post("/{doc_id}/reprocess")
+@router.post("/{doc_id}/reprocess", dependencies=staff)
 async def reprocess(doc_id: int, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
     if doc.is_sample:
@@ -280,21 +303,20 @@ class DerkenarIn(BaseModel):
     executor_id: int | None = None
 
 
-@router.post("/{doc_id}/derkenar")
+@router.post("/{doc_id}/derkenar", dependencies=staff)
 async def draft_derkenar(doc_id: int, body: DerkenarIn, db: Session = Depends(get_db)):
     doc = _get(db, doc_id)
     dept = db.get(Department, body.department_id)
     if not dept:
         raise HTTPException(400, "Şöbə tapılmadı")
     ex = db.get(Executor, body.executor_id) if body.executor_id else None
+    executor = ex.name if ex else dept.head
+    deadline = doc.deadline.isoformat() if doc.deadline else None
     try:
-        text = await chat(
-            prompts.derkenar_messages(doc.summary or doc.title or "", dept.name, ex.name if ex else dept.head,
-                                      doc.deadline.isoformat() if doc.deadline else None),
-            temperature=0.3, num_predict=200,
-        )
-    except AIUnavailable as e:
-        raise HTTPException(503, f"AI əlçatan deyil: {e}")
+        text = await chat(prompts.derkenar_messages(doc.summary or doc.title or "", dept.name, executor, deadline),
+                          temperature=0.3, num_predict=200)
+    except AIUnavailable:
+        text = prompts.derkenar_template(doc.title or "", executor, deadline)
     return {"derkenar_text": text.strip()}
 
 

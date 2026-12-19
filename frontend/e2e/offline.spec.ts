@@ -16,7 +16,7 @@ const OFFLINE = "Serverə qoşulmaq olmadı";
 const admin = { username: "admin", name: "Sistem Admini", role: "admin", unit: "", token: "a.b.c", exp: Math.floor(Date.now() / 1000) + 3600 };
 
 async function apiDown(page: Page, signedIn = true) {
-  await page.route("http://localhost:8001/**", (r) => r.abort());
+  await page.route(`http://localhost:${process.env.E2E_API_PORT ?? 8001}/**`, (r) => r.abort());
   if (signedIn) await page.addInitScript((s) => localStorage.setItem("session", JSON.stringify(s)), admin);
 }
 

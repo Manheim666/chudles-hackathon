@@ -12,7 +12,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor, User
 from ..services import active_departments, serialize_document
-from .auth import require_admin
+from .auth import require_admin, require_user
 
 router = APIRouter(tags=["admin"])
 
@@ -25,7 +25,7 @@ def _dept_out(d: Department, month_count: int = 0) -> dict:
     }
 
 
-@router.get("/departments")
+@router.get("/departments", dependencies=[Depends(require_user)])
 def list_departments(db: Session = Depends(get_db)):
     since = datetime.now() - timedelta(days=30)
     counts = dict(db.execute(
@@ -117,7 +117,7 @@ async def get_health():
     return {"api": True, **(await health())}
 
 
-@router.get("/stats")
+@router.get("/stats", dependencies=[Depends(require_user)])
 def stats(period: str = "7d", db: Session = Depends(get_db)):
     days = 30 if period == "30d" else 7
     today = date.today()
@@ -159,7 +159,7 @@ def stats(period: str = "7d", db: Session = Depends(get_db)):
     }
 
 
-@router.get("/admin/log")
+@router.get("/admin/log", dependencies=[Depends(require_admin)])
 def audit_log(limit: int = 100, db: Session = Depends(get_db)):
     """Newest audit events across all documents, for the admin page."""
     rows = db.execute(
@@ -177,7 +177,7 @@ class SearchIn(BaseModel):
 STATUS_LABEL = {"pending_review": "Yoxlama gözləyir", "routed": "Avtomatik göndərilib", "sent": "Təsdiqlənib"}
 
 
-@router.post("/search/parse")
+@router.post("/search/parse", dependencies=[Depends(require_user)])
 async def parse_search(body: SearchIn, db: Session = Depends(get_db)):
     """Natural-language query -> filter object, via a schema-constrained LLM call."""
     names = [d.name for d in active_departments(db)]

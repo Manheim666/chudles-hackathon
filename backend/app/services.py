@@ -1,3 +1,4 @@
+import time
 from datetime import date, datetime
 
 from sqlalchemy import func, select
@@ -32,6 +33,15 @@ def parse_date(value) -> date | None:
 
 def dept_ref(d: Department | None) -> dict | None:
     return {"id": d.id, "name": d.name, "color": d.color} if d else None
+
+
+FILE_LINK_SECONDS = 3600
+
+
+def file_url(doc: Document) -> str:
+    from .routers.auth import encode_token
+
+    return f"/documents/{doc.id}/file?token={encode_token({'file': doc.id, 'exp': time.time() + FILE_LINK_SECONDS})}"
 
 
 def serialize_document(doc: Document, db: Session, full: bool = False) -> dict:
@@ -81,6 +91,7 @@ def serialize_document(doc: Document, db: Session, full: bool = False) -> dict:
         "is_sample": doc.is_sample,
         "original_filename": doc.original_filename,
         "has_file": bool(doc.file_path),
+        "file_url": file_url(doc) if doc.file_path else None,
         "decision": decision,
         "assignment": assignment,
         "corrected": corrected,

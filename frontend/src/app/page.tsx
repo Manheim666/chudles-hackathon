@@ -469,7 +469,7 @@ function FileTile({ d }: { d: Doc }) {
   const fk = fileKind(d);
   if (fk.kind === "img" && d.has_file) {
     // eslint-disable-next-line @next/next/no-img-element -- local API file, no optimisation needed
-    return <span className="ftile ftile-img" aria-hidden="true"><img src={api.fileUrl(d.id)} alt="" loading="lazy" /></span>;
+    return <span className="ftile ftile-img" aria-hidden="true"><img src={api.fileUrl(d)} alt="" loading="lazy" /></span>;
   }
   const icon = fk.kind === "mail" ? "mail" : fk.kind === "img" ? "camera" : "doc";
   return (

@@ -70,6 +70,12 @@ def derkenar_messages(doc_summary: str, department: str, executor: str, deadline
     ]
 
 
+def derkenar_template(subject: str, executor: str, deadline: str | None) -> str:
+    topic = f"«{subject.strip().rstrip('.')}» məsələsini" if subject.strip() else "məsələni"
+    due = f" {deadline} tarixinədək" if deadline else ""
+    return f"{executor} — {topic} araşdırıb{due} icrasını təmin edin və nəticə barədə məlumat verin."
+
+
 SEARCH_SYSTEM = (
     "İstifadəçi sənəd axtarışı üçün təbii dildə sorğu yazır. Onu filtr obyektinə çevir. "
     "Sorğuda olmayan sahələri null qoy. status dəyərləri: pending_review (yoxlama gözləyir), "

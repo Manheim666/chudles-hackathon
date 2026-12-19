@@ -26,6 +26,9 @@ from app.db import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AuditEvent, Correction, Document, RoutingDecision, User  # noqa: E402
 from app.routers import chat  # noqa: E402
+from app.routers.auth import encode_token  # noqa: E402
+from app.routers import documents as documents_router  # noqa: E402
+from starlette.websockets import WebSocketDisconnect  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from app.routers.documents import MAX_UPLOAD_MB  # noqa: E402
 
@@ -99,7 +102,7 @@ def test_list_filters(c: TestClient):
 
 def test_get_missing_document(c: TestClient):
     assert c.get("/documents/999999").status_code == 404
-    assert c.get("/documents/999999/file").status_code == 404
+    assert c.get(f"/documents/999999/file?token={encode_token({'file': 999999, 'exp': time.time() + 60})}").status_code == 404
     print("ok  missing document: 404 for record and file")
 
 
@@ -136,7 +139,7 @@ def test_file_upload_and_download(c: TestClient):
     r = c.post("/documents", files={"file": ("cədvəl.txt", payload, "text/plain")}, data={"source": "scanner"})
     doc = wait_until_processed(c, r.json()["id"])
     assert doc["has_file"] and doc["source"] == "scanner" and doc["original_filename"] == "cədvəl.txt"
-    f = c.get(f"/documents/{doc['id']}/file")
+    f = c.get(doc["file_url"], headers={"Authorization": ""})
     assert f.status_code == 200 and f.content == payload and f.headers["content-disposition"].startswith("inline")
     print("ok  file upload: stored, downloadable inline, same bytes back")
 
@@ -218,7 +221,7 @@ def test_reprocess_and_derkenar(c: TestClient):
 
     dept = next(iter(department_ids(c).values()))
     r = c.post(f"/documents/{own['id']}/derkenar", json={"department_id": dept["id"]})
-    assert r.status_code == 503 and "AI" in r.json()["detail"]
+    assert r.status_code == 200 and "icrasını təmin edin" in r.json()["derkenar_text"], r.json()
     assert c.post(f"/documents/{own['id']}/derkenar", json={"department_id": 999999}).status_code == 400
     r = c.post("/documents", files={"file": ("yenidən.txt", "Faylın əsl mətni".encode(), "text/plain")})
     file_doc = wait_until_processed(c, r.json()["id"])
@@ -227,18 +230,18 @@ def test_reprocess_and_derkenar(c: TestClient):
         db.commit()
     assert c.post(f"/documents/{file_doc['id']}/reprocess").json() == {"ok": True}
     assert wait_until_processed(c, file_doc["id"])["text"] == "Faylın əsl mətni"
-    print("ok  reprocess: samples refused, own documents rerun, files read again; dərkənar draft is 503 when the model is down")
+    print("ok  reprocess: samples refused, own documents rerun, files read again; dərkənar falls back to a template when the model is down")
 
 
 def test_departments_and_settings_need_admin(c: TestClient):
     clerk = auth_header(c, "umumi", "umumi123")
     body = {"name": "Kənar şöbə", "head": "X"}
-    assert c.post("/departments", json=body).status_code == 401
+    assert c.post("/departments", json=body, headers={"Authorization": ""}).status_code == 401
     assert c.post("/departments", json=body, headers=clerk).status_code == 403
     dept_id = c.get("/departments").json()[0]["id"]
-    assert c.patch(f"/departments/{dept_id}", json={"head": "x"}).status_code == 401
+    assert c.patch(f"/departments/{dept_id}", json={"head": "x"}, headers={"Authorization": ""}).status_code == 401
     assert c.patch(f"/departments/{dept_id}", json={"head": "x"}, headers=clerk).status_code == 403
-    assert c.get("/settings").status_code == 401
+    assert c.get("/settings", headers={"Authorization": ""}).status_code == 401
     assert c.get("/settings", headers=clerk).status_code == 403
     print("ok  departments + settings: create, edit and settings refused without an admin token")
 
@@ -249,8 +252,7 @@ def test_departments_and_settings(c: TestClient):
     try:
         _departments_and_settings(c)
     finally:
-        for k in admin:
-            c.headers.pop(k)
+        c.headers["Authorization"] = f"Bearer {TOKEN[0]}"
 
 
 def _departments_and_settings(c: TestClient):
@@ -308,7 +310,7 @@ def test_fetch_email_not_configured(c: TestClient):
 
 
 def test_websocket_announces_upload(c: TestClient):
-    with c.websocket_connect("/ws") as ws:
+    with c.websocket_connect(f"/ws?token={TOKEN[0]}") as ws:
         doc_id = c.post("/documents", data={"text": "Canlı yenilənmə yoxlaması"}).json()["id"]
         seen = []
         for _ in range(20):
@@ -345,7 +347,7 @@ def test_cancel_document(c: TestClient):
         db.add(doc)
         db.commit()
         doc_id = doc.id
-    assert c.post(f"/documents/{doc_id}/cancel").status_code == 401
+    assert c.post(f"/documents/{doc_id}/cancel", headers={"Authorization": ""}).status_code == 401
     r = c.post(f"/documents/{doc_id}/cancel", headers=user)
     assert r.status_code == 200, r.text
     out = r.json()
@@ -367,7 +369,7 @@ def test_delete_document(c: TestClient):
     page_image = stored.with_name(f"{stored.stem}_p1.jpg")
     page_image.write_bytes(b"jpg")
     assert stored.exists()
-    assert c.delete(f"/documents/{doc['id']}").status_code == 401
+    assert c.delete(f"/documents/{doc['id']}", headers={"Authorization": ""}).status_code == 401
     assert c.delete(f"/documents/{doc['id']}", headers=user).status_code == 200
     assert c.get(f"/documents/{doc['id']}").status_code == 404
     assert not stored.exists() and not page_image.exists()
@@ -425,7 +427,7 @@ def test_department_filter_applies_before_limit(c: TestClient):
 
 def test_bulk_approve_broadcast_has_assignment(c: TestClient):
     doc_id = pending_with_decision(c)["id"]
-    with c.websocket_connect("/ws") as ws:
+    with c.websocket_connect(f"/ws?token={TOKEN[0]}") as ws:
         c.post("/documents/bulk-approve", json={"ids": [doc_id]})
         for _ in range(20):
             msg = ws.receive_json()
@@ -468,6 +470,46 @@ def test_chat(c: TestClient):
     print("ok  chat: answer, not found, 422 for empty/too long, 503 when ML fails, CORS, 429 after 20 a minute")
 
 
+TOKEN = [""]
+
+
+def test_staff_endpoints_need_login(c: TestClient):
+    anonymous = {"Authorization": ""}
+    for method, path in [("get", "/documents"), ("get", "/documents/1"), ("post", "/documents/1/approve"),
+                         ("post", "/documents/bulk-approve"), ("post", "/documents/1/reopen"), ("post", "/documents/1/reprocess"),
+                         ("post", "/documents/1/derkenar"), ("post", "/documents/fetch-email"), ("get", "/departments"),
+                         ("get", "/stats"), ("get", "/admin/log"), ("post", "/search/parse"), ("get", "/admin/users")]:
+        assert getattr(c, method)(path, headers=anonymous).status_code == 401, (method, path)
+    doc = c.get("/documents").json()[0]
+    assert c.get(f"/documents/{doc['id']}/file", headers=anonymous).status_code == 401
+    assert c.get(f"/documents/{doc['id']}/file?token={TOKEN[0]}", headers=anonymous).status_code == 401, "a login token is not a file link"
+    other = encode_token({"file": doc["id"] + 1, "exp": time.time() + 60})
+    assert c.get(f"/documents/{doc['id']}/file?token={other}", headers=anonymous).status_code == 401
+    try:
+        with c.websocket_connect("/ws") as ws:
+            ws.receive_json()
+        raise AssertionError("websocket without a token must be refused")
+    except WebSocketDisconnect:
+        pass
+    assert c.get("/health", headers=anonymous).status_code == 200
+    print("ok  staff endpoints, files and the live feed need a login; health stays public")
+
+
+def test_public_intake_is_rate_limited(c: TestClient):
+    anonymous = {"Authorization": ""}
+    documents_router._uploaded_at.clear()
+    codes = [c.post("/documents", data={"text": f"Tələbə müraciəti {i}", "source": "lms"}, headers=anonymous).status_code
+             for i in range(documents_router.PUBLIC_UPLOADS_PER_MINUTE + 1)]
+    assert codes[:-1] == [200] * documents_router.PUBLIC_UPLOADS_PER_MINUTE and codes[-1] == 429, codes
+    assert c.post("/documents", data={"text": "Kargüzarın sənədi"}).status_code == 200, "signed-in staff are not limited"
+    documents_router._uploaded_at.clear()
+    for origin, allowed in [("http://localhost:3300", True), ("http://127.0.0.1:3000", True), ("https://evil.example", False)]:
+        r = c.options("/documents", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
+        assert (r.status_code == 200) is allowed, (origin, r.status_code)
+    print(f"ok  public intake: {documents_router.PUBLIC_UPLOADS_PER_MINUTE} a minute per address, then 429; staff not limited; "
+          "any localhost port passes CORS")
+
+
 def test_cors_allows_local_frontend_on_any_port(c: TestClient):
     preflight = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization"}
     for origin in ("http://localhost:3300", "http://127.0.0.1:3000"):
@@ -479,6 +521,8 @@ def test_cors_allows_local_frontend_on_any_port(c: TestClient):
 
 def main():
     with TestClient(app) as c:
+        TOKEN[0] = c.post("/auth/login", json={"username": "admin", "password": "admin"}).json()["token"]
+        c.headers["Authorization"] = f"Bearer {TOKEN[0]}"
         for name, fn in list(globals().items()):
             if name.startswith("test_") and callable(fn):
                 fn(c)

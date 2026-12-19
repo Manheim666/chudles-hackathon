@@ -11,6 +11,7 @@ from .config import settings
 from .db import SessionLocal
 from .models import Document
 from .routers import admin, auth, chat, documents
+from .routers.auth import decode_token
 from .seed import seed
 from .ws import hub
 
@@ -48,7 +49,10 @@ app.include_router(chat.router)
 
 
 @app.websocket("/ws")
-async def ws_endpoint(ws: WebSocket):
+async def ws_endpoint(ws: WebSocket, token: str = ""):
+    if not (decode_token(token) or {}).get("sub"):
+        await ws.close(code=1008)
+        return
     await hub.connect(ws)
     try:
         while True:

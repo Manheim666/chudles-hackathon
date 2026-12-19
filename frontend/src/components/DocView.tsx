@@ -98,7 +98,7 @@ function Letter({ doc }: { doc: Doc }) {
   const kind = fileKind(doc).kind;
   const previewable = doc.has_file && (kind === "img" || kind === "pdf");
   const [view, setView] = useState<"text" | "file">(previewable && !doc.text ? "file" : "text");
-  const url = api.fileUrl(doc.id);
+  const url = api.fileUrl(doc);
   return (
     <section className="letter" aria-label="Məktub">
       <div className="letter-bar">
