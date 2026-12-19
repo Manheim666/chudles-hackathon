@@ -110,6 +110,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   else if (health && !health.ollama) banner = "AI köməkçi hazırda işləmir — şöbəni özünüz seçə bilərsiniz.";
   else if (health && !health.model_available) banner = `AI modeli yüklənməyib (${health.model}) — şöbəni özünüz seçə bilərsiniz.`;
 
+  // Students see only their own form, without the clerk sidebar.
+  if (path.startsWith("/send")) return <main className="student">{children}</main>;
+
   return (
     <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}>
       <div className="app">
