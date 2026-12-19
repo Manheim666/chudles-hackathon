@@ -2,6 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 
 const API = "http://localhost:8001";
 
+async function fillComplaint(page: Page, topic: string) {
+  await page.goto("/send");
+  await page.getByRole("button", { name: /Şikayət/ }).click();
+  await page.getByLabel("Ad, soyad").fill("Test Tələbə");
+  await page.getByLabel("Tələbə bileti nömrəsi").fill("AB12345");
+  await page.getByLabel("Fakültə").fill("Fizika");
+  await page.getByLabel("Kurs").fill("2");
+  await page.getByLabel("E-poçt və ya telefon").fill("test@example.com");
+  await page.getByLabel("Nə ilə bağlıdır").fill(topic);
+  await page.getByLabel("Nə baş verib").fill("Yataqxanada istilik sistemi bir həftədir işləmir.");
+}
+
 async function login(page: Page, username: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("İstifadəçi adı").fill(username);
@@ -81,20 +93,14 @@ test("sign out returns to login", async ({ page }) => {
 
 test("student request form checks fields, then sends", async ({ page, request }) => {
   await page.goto("/send");
+  await page.getByRole("button", { name: /Şikayət/ }).click();
   await page.getByRole("button", { name: "Göndər", exact: true }).click();
   await expect(page.getByText("Ad və soyadınızı yazın")).toBeVisible();
 
-  const subject = `E2E müraciət ${Date.now()}`;
-  await page.getByLabel("Ad, soyad").fill("Test Tələbə");
-  await page.getByLabel("Tələbə bileti nömrəsi").fill("AB12345");
-  await page.getByLabel("Fakültə").selectOption({ index: 1 });
-  await page.getByLabel("Kurs").selectOption("2");
-  await page.getByLabel("E-poçt və ya telefon").fill("test@example.com");
-  await page.getByRole("radio").first().click();
-  await page.getByLabel(/Mövzu/).fill(subject);
-  await page.getByLabel("Mətn").fill("Yataqxanada otaq dəyişikliyi üçün müraciət edirəm.");
+  const topic = `E2E şikayət ${Date.now()}`;
+  await fillComplaint(page, topic);
   await page.getByRole("button", { name: "Göndər", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Müraciətiniz qəbul edildi" })).toBeVisible();
-  const docs = await (await request.get(`${API}/documents`, { params: { q: subject } })).json();
+  const docs = await (await request.get(`${API}/documents`, { params: { q: topic } })).json();
   expect(docs).toHaveLength(1);
 });

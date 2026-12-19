@@ -98,6 +98,8 @@ export class ApiError extends Error {
   }
 }
 
+export const OFFLINE = "Serverə qoşulmaq olmadı. Bir az sonra yenidən cəhd edin.";
+
 let auth: { token: () => string | null; onExpired: () => void } = { token: () => null, onExpired: () => {} };
 export const configureAuth = (next: typeof auth) => { auth = next; };
 
@@ -105,7 +107,12 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const token = auth.token();
   const headers = new Headers(init?.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const r = await fetch(API + path, { ...init, headers });
+  let r: Response;
+  try {
+    r = await fetch(API + path, { ...init, headers });
+  } catch {
+    throw new ApiError(0, OFFLINE);
+  }
   if (r.status === 401 && token) auth.onExpired();
   if (!r.ok) {
     let msg = `Xəta ${r.status}`;
