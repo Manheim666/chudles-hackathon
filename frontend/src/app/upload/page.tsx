@@ -32,6 +32,22 @@ export default function UploadPage() {
     if (e.type !== "processing_step") loadRecent();
   });
 
+  const unfinished = jobs.filter((j) => j.step !== "done").map((j) => j.id).join(",");
+  useEffect(() => {
+    if (!unfinished) return;
+    const ids = unfinished.split(",").map(Number);
+    const timer = setInterval(async () => {
+      const docs = await Promise.all(ids.map((id) => api.document(id).catch(() => null)));
+      setJobs((js) => js.map((j) => {
+        const d = docs.find((x) => x?.id === j.id);
+        if (!d) return j;
+        if (d.status !== "processing") return { ...j, step: "done", doc: d };
+        return d.processing_step && d.processing_step !== j.step ? { ...j, step: d.processing_step } : j;
+      }));
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [unfinished]);
+
   const send = async (fd: FormData, name: string) => {
     setErr("");
     fd.set("source", source);
