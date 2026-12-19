@@ -14,15 +14,16 @@ from ..ai.ollama_client import AIUnavailable, chat
 from .. import mail
 from ..config import settings
 from ..db import get_db
-from ..models import Assignment, Correction, Department, Document, Executor
+from ..models import Assignment, Correction, Department, Document, Executor, User
 from ..services import add_event, next_intake_number, serialize_document
 from ..ws import hub
+from .auth import require_user
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx", ".txt", ".eml"}
 SOURCES = {"email", "scanner", "eds", "upload", "phone"}
-MAX_UPLOAD_MB = 20
+MAX_UPLOAD_MB = 10
 
 
 def _not_processing(doc: Document) -> None:
@@ -50,7 +51,7 @@ async def upload(
         raise HTTPException(400, f"Dəstəklənməyən fayl növü: {Path(file.filename or '').suffix.lower() or 'naməlum'}")
     data = await file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1) if file else None
     if data is not None and len(data) > MAX_UPLOAD_MB * 1024 * 1024:
-        raise HTTPException(413, f"Fayl {MAX_UPLOAD_MB} MB-dan böyük olmamalıdır")
+        raise HTTPException(413, f"Fayl {MAX_UPLOAD_MB} MB-dan böyük ola bilməz.")
     doc = await _intake(db, source=source if source in SOURCES else "upload",
                         filename=file.filename if file else None, data=data, text=text)
     return {"id": doc.id, "intake_number": doc.intake_number}
@@ -289,3 +290,46 @@ async def draft_derkenar(doc_id: int, body: DerkenarIn, db: Session = Depends(ge
     except AIUnavailable as e:
         raise HTTPException(503, f"AI əlçatan deyil: {e}")
     return {"derkenar_text": text.strip()}
+
+
+@router.post("/{doc_id}/cancel")
+async def cancel(doc_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    if doc.status != "processing":
+        raise HTTPException(409, "Sənəd hazırda emal olunmur")
+    await pipeline.cancel(doc.id)
+    db.expire_all()
+    if doc.status != "processing":
+        raise HTTPException(409, "Sənəd hazırda emal olunmur")
+    doc.status, doc.processing_step, doc.error = "pending_review", "failed", "İşləmə dayandırıldı"
+    add_event(db, doc.id, user.name, "AI emalı dayandırıldı")
+    db.commit()
+    db.refresh(doc)
+    await hub.broadcast({"type": "document_updated", "document": serialize_document(doc, db)})
+    return serialize_document(doc, db, full=True)
+
+
+def _stored_files(doc: Document) -> list[Path]:
+    if not doc.file_path:
+        return []
+    upload_dir = settings.upload_dir.resolve()
+    path = Path(doc.file_path).resolve()
+    if path.parent != upload_dir:
+        return []
+    return [path, *upload_dir.glob(f"{path.stem}_p*")]
+
+
+@router.delete("/{doc_id}")
+async def discard(doc_id: int, _: User = Depends(require_user), db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    if doc.status == "processing":
+        await pipeline.cancel(doc.id)
+        db.expire_all()
+    files = _stored_files(doc)
+    db.execute(delete(Correction).where(Correction.document_id == doc.id))
+    db.delete(doc)
+    db.commit()
+    for f in files:
+        f.unlink(missing_ok=True)
+    await hub.broadcast({"type": "document_deleted", "id": doc_id})
+    return {"ok": True}

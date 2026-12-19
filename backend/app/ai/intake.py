@@ -3,7 +3,7 @@
 Order of preference:
 - .txt/.eml/.docx: plain text.
 - .pdf: embedded text if the PDF is digital; if it is a scan (no text layer),
-  render pages to images (needs pdf2image + Poppler).
+  render pages to images with pdf2image + Poppler, or else take the embedded page images.
 - .jpg/.png: send the image itself; Gemma 4 reads images. If the model build
   can't, the pipeline falls back to Tesseract OCR (needs the `aze` pack).
 """
@@ -59,7 +59,7 @@ def read_file(path: Path) -> Intake:
         try:
             from pdf2image import convert_from_path
         except ImportError:
-            return Intake(note="Skan edilmiş PDF: pdf2image quraşdırılmayıb, mətn çıxarılmadı")
+            return _embedded_page_images(path, reader)
         imgs = convert_from_path(str(path), dpi=150, first_page=1, last_page=MAX_PAGES)
         out = Intake()
         for i, img in enumerate(imgs):
@@ -71,6 +71,40 @@ def read_file(path: Path) -> Intake:
     if ext in IMAGE_EXT:
         return Intake(images_b64=[_b64(path.read_bytes())], image_paths=[path])
     return Intake(note=f"Dəstəklənməyən fayl növü: {ext}")
+
+
+def _page_images(page) -> list[tuple[str, bytes]]:
+    try:
+        return [(Path(img.name).suffix.lower() or ".png", img.data) for img in page.images]
+    except Exception:
+        pass
+    resources = page.get("/Resources")
+    xobjects = resources.get_object().get("/XObject") if resources else None
+    found = []
+    for ref in (xobjects.get_object().values() if xobjects else []):
+        obj = ref.get_object()
+        filters = obj.get("/Filter")
+        filters = filters if isinstance(filters, list) else [filters]
+        if obj.get("/Subtype") == "/Image" and filters == ["/DCTDecode"]:
+            found.append((".jpg", obj.get_data()))
+    return found
+
+
+def _embedded_page_images(path: Path, reader) -> Intake:
+    """Scanned PDFs keep each page as an embedded image; without Pillow only JPEG pages can be passed on."""
+    out = Intake()
+    for i, page in enumerate(reader.pages[:MAX_PAGES]):
+        images = [im for im in _page_images(page) if im[0] in IMAGE_EXT]
+        if not images:
+            continue
+        ext, data = max(images, key=lambda im: len(im[1]))
+        p = path.with_name(f"{path.stem}_p{i + 1}{ext}")
+        p.write_bytes(data)
+        out.image_paths.append(p)
+        out.images_b64.append(_b64(data))
+    if not out.images_b64:
+        out.note = "Skan edilmiş PDF: səhifə şəkilləri çıxarıla bilmədi (pdf2image və ya Pillow lazımdır)"
+    return out
 
 
 def tesseract_ocr(paths: list[Path]) -> str | None:
