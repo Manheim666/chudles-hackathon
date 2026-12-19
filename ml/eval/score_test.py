@@ -12,7 +12,7 @@ from compare import load_train, normalize
 from router import route, train
 
 REPO = ML.parent
-READING = "gemma4_strict_opencv"
+READING = "gemma4"
 
 
 def git(*args):
