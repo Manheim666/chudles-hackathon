@@ -1,7 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
 import assert from "node:assert";
-import { buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, TEMPLATES } from "./student.ts";
+import { initialValues, buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, TEMPLATES } from "./student.ts";
 
 const t = (id: string) => TEMPLATES.find((x) => x.id === id)!;
 const p = { ...EMPTY_PERSON, name: "Aysel Məmmədova", studentId: "BDU-21345", faculty: "Fizika", course: "3", contact: "aysel@mail.az" };
@@ -55,6 +55,11 @@ assert.strictEqual(checkField(leaveFrom, "2027-12-20", day), "Ən gec tarix: 19.
 assert.strictEqual(checkField(leaveFrom, "2027-02-01", day), "");
 assert.strictEqual(checkField(leaveFrom, "2026-02-30", day), "Tarixi yoxlayın");
 assert.deepStrictEqual(dateBounds(incident, day), { min: "2024-12-19", max: "2026-12-19" });
+assert.deepStrictEqual(initialValues(t("complaint"), day), {});
+assert.deepStrictEqual(initialValues(t("appeal"), day), { date: "2026-12-19" });
+assert.deepStrictEqual(initialValues(t("leave"), day), { from: "2026-12-19" });
+assert.deepStrictEqual(initialValues(t("kesr"), day), {});
+for (const tpl of TEMPLATES) for (const [k, v] of Object.entries(initialValues(tpl, day))) assert.strictEqual(checkField(tpl.fields.find((x) => x.key === k)!, v, day), "", `${tpl.id}.${k}: today is allowed`);
 assert.strictEqual(checkField(score, "101", day), "0 ilə 100 arasında olmalıdır");
 assert.strictEqual(checkField(score, "87", day), "");
 // Keyboard mashing and odd names.

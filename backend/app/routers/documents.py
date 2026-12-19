@@ -239,6 +239,7 @@ class ReopenIn(BaseModel):
 async def reopen(doc_id: int, body: ReopenIn, db: Session = Depends(get_db)):
     """Undo a send: back to the review queue. Drops the correction that send created."""
     doc = _get(db, doc_id)
+    _not_processing(doc)
     if doc.assignment:
         db.delete(doc.assignment)
     db.execute(delete(Correction).where(Correction.document_id == doc.id))

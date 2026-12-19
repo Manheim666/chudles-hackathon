@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { StudentRequests } from "@/components/StudentRequests";
+import { ChatWidget } from "@/components/ChatWidget";
 import type { Person } from "@/lib/student";
 
 // Prototype of the university LMS (SEMS) with the new "Ərizələr" section, to show where the
@@ -118,6 +119,7 @@ export default function LmsPrototype() {
         )}
         </div>
       </div>
+      {tab === "erizeler" && <ChatWidget />}
     </div>
   );
 }
