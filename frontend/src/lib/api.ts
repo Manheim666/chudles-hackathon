@@ -93,8 +93,15 @@ export class ApiError extends Error {
   }
 }
 
+export const OFFLINE = "Serverə qoşulmaq olmadı. Bir az sonra yenidən cəhd edin.";
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(API + path, init);
+  let r: Response;
+  try {
+    r = await fetch(API + path, init);
+  } catch {
+    throw new ApiError(0, OFFLINE);
+  }
   if (!r.ok) {
     let msg = `Xəta ${r.status}`;
     try {

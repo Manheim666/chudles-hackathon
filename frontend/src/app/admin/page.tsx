@@ -50,7 +50,10 @@ function SettingsTab() {
   const [s, setS] = useState<AppSettings | null>(null);
   const [value, setValue] = useState(80);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.settings().then((x) => { setS(x); setValue(x.auto_route_threshold); }).catch(() => {}); }, []);
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    api.settings().then((x) => { setS(x); setValue(x.auto_route_threshold); }).catch((e) => setLoadError((e as Error).message));
+  }, []);
 
   const save = async () => {
     setBusy(true);
@@ -69,9 +72,10 @@ function SettingsTab() {
         <div className="label">Avtomatik yönləndirmə həddi</div>
         <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>AI-ın əminliyi bu həddən yuxarı olduqda sənəd yoxlamasız şöbəyə göndərilir. Qalanları yoxlama növbəsinə düşür.</p>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <input type="range" min={50} max={100} step={5} value={value} onChange={(e) => setValue(+e.target.value)} aria-label="Hədd, faizlə" style={{ flex: 1 }} />
-          <b style={{ fontSize: 22, minWidth: 56, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{value}%</b>
+          <input type="range" min={50} max={100} step={5} value={value} disabled={!s} onChange={(e) => setValue(+e.target.value)} aria-label="Hədd, faizlə" style={{ flex: 1 }} />
+          <b style={{ fontSize: 22, minWidth: 56, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{s ? `${value}%` : "—"}</b>
         </div>
+        {loadError && <div className="warn-box" role="alert">Hədd yüklənmədi: {loadError}</div>}
         <button className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy || !s || value === s.auto_route_threshold} onClick={save}>
           {busy ? "Saxlanılır…" : "Saxla"}
         </button>
