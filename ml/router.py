@@ -1,4 +1,4 @@
-import json, math, re, sys, urllib.request
+import json, math, os, re, sys, urllib.request
 from collections import Counter
 from pathlib import Path
 
@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TAXONOMY = ROOT / "taxonomy.yaml"
 OLLAMA = "http://localhost:11434/api/generate"
 LLM_MODEL = "gemma4:e4b"
+LLM_TIMEOUT = float(os.getenv("ROUTER_LLM_TIMEOUT", "40"))
 CLASSIFIER_THRESHOLD = 0.7
 EXAMPLES = 4
 EXAMPLE_CHARS = 600
@@ -58,7 +59,7 @@ def ask_llm(letter, examples, depts=None):
     body = json.dumps({"model": LLM_MODEL, "prompt": llm_prompt(letter, examples, depts), "format": schema, "stream": False,
                        "think": False, "logprobs": True, "keep_alive": "30m", "options": {"temperature": 0}}).encode()
     request = urllib.request.Request(OLLAMA, body, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=600) as response:
+    with urllib.request.urlopen(request, timeout=LLM_TIMEOUT) as response:
         reply = json.loads(response.read())
     code = json.loads(reply["response"])["department"]
     return code, code_confidence(reply, code)
