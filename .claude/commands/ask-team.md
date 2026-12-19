@@ -1,12 +1,12 @@
 ---
 description: Send a question to the right teammate as a row in the Notion Questions database, after showing the exact row.
 argument-hint: "[question]"
-allowed-tools: "Bash(git branch *) Bash(gh issue view *) Bash(gh issue list *) Bash(python3 tools/team/team.py inbox) Bash(python tools/team/team.py inbox)"
+allowed-tools: "Bash(gh api user *) Bash(git branch *) Bash(gh issue view *) Bash(gh issue list *) Bash(python3 tools/team/team.py inbox) Bash(python tools/team/team.py inbox)"
 ---
 
 I want to ask the team this: $ARGUMENTS
 
-1. Run `git branch --show-current` to learn my role. The branch name is the role.
+1. Run `gh api user --jq .login` and find my role in the table in CLAUDE.md.
 2. Pick who should answer, using the ownership table in CLAUDE.md:
    - `api/` or the database: `ayhan`
    - `frontend/`, Docker, CI: `yunis`

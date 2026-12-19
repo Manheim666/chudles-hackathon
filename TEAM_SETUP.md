@@ -10,13 +10,13 @@ We coordinate through two places only: GitHub (tasks, code, comments) and the No
 ```bash
 git clone https://github.com/Manheim666/chudles-hackathon.git
 cd chudles-hackathon
-git switch YOUR_BRANCH
+git switch AREA_BRANCH
 git config pull.rebase false
 ```
 
-`YOUR_BRANCH` is `ayhan`, `yunis` or `asif-hajizada`. You work on this branch all event. Push often, and open a pull request from it into `main` when a piece works. After the lead merges, run `git pull origin main`. Your Claude login stays on your laptop: never copy anything from `~/.claude` into the repo.
+`AREA_BRANCH` is `front`, `back`, `ml`, `design` or `infra`: the one that matches the folders your task touches (table in WORKFLOW.md). Switch when your next task is in another area. Push often, and open a pull request into `main` when a piece works. After the lead merges, run `git pull origin main`. Your Claude login stays on your laptop: never copy anything from `~/.claude` into the repo.
 
-The lead does not clone. Their folders are already set up in `~/Desktop/Chudles/`, and they work in `~/Desktop/Chudles/asif-habilov`.
+The lead does not clone. Their folders are already set up in `~/Desktop/Chudles/`, and they work in `~/Desktop/Chudles/ml`.
 
 ## 2. Log in to the GitHub CLI
 

@@ -2,14 +2,19 @@
 
 This repo is our team's entry for the BSU hackathon: a system that routes incoming university letters to the right department, and, once that works, a chatbot that answers from official sources. This page covers only how we work: git, folders, GitHub issues, Notion, pull requests, integration, Claude Code habits and credentials.
 
-## People and branches
+## Branches
 
-| Branch | Owner | Main folders |
+| Branch | What goes there | Main folders |
 |---|---|---|
-| `asif-habilov` | Team lead (AI/ML, data, merges) | `ml/`, `data/` |
-| `ayhan` | Backend | `api/` |
-| `yunis` | Frontend and integration | `frontend/`, `docker-compose.yml`, `.github/workflows/` |
-| `asif-hajizada` | Design, demo, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` (others ask before editing) |
+| `front` | React app, pages, components, API calls from the UI | `frontend/` |
+| `back` | API, database, document statuses, deadlines, notifications | `api/` |
+| `ml` | OCR, classification, field extraction, data, evaluation | `ml/`, `data/` |
+| `design` | UI styling, Azerbaijani text, demo path, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` |
+| `infra` | Docker, CI, team tools, repo docs | `docker-compose.yml`, `.github/`, `tools/`, `*.md` |
+
+Branches belong to areas, not to people. Pick the branch that matches the folders your task touches. Two people on the same branch: `git pull` before you start and before you push.
+
+`az.json` and `theme.ts` belong to `asif-hajizada`; others ask before editing them.
 
 Shared files belong to nobody alone: `docs/api-contract.md`, `taxonomy.yaml`, `docker-compose.yml`. Before editing one, add a row to the Notion Questions database (see below).
 
@@ -17,12 +22,12 @@ Shared files belong to nobody alone: `docs/api-contract.md`, `taxonomy.yaml`, `d
 
 `main` is protected. Nobody pushes to it. Every change arrives through a pull request that the lead (code owner) approves and merges.
 
-Each member works on their own long-lived personal branch. There are no task branches.
+There is one long-lived branch per area. There are no personal or task branches.
 
 ```bash
 git clone https://github.com/Manheim666/chudles-hackathon.git
 cd chudles-hackathon
-git switch <your-branch>
+git switch <area-branch>
 git config pull.rebase false
 ```
 
@@ -33,10 +38,10 @@ git status
 git add <the files you changed>
 git commit -m "feat(api): upload route"
 git push
-gh pr create --base main --head <your-branch> --fill
+gh pr create --base main --head <area-branch> --fill
 ```
 
-If a PR from your branch is already open, a push updates it. Check `git status` before every `git add`; do not use `git add -A` blindly.
+If a PR from the branch is already open, a push updates it. Check `git status` before every `git add`; do not use `git add -A` blindly.
 
 After the lead merges anything into `main`, everyone brings it into their branch:
 
@@ -46,8 +51,8 @@ git push
 ```
 
 Rules:
-- The lead merges with "Create a merge commit", not squash, because personal branches live on. Personal branches are never deleted.
-- Never rebase or force-push your personal branch. Resolve conflicts by pulling `main` and committing the fix.
+- The lead merges with "Create a merge commit", not squash, because area branches live on. Area branches are never deleted.
+- Never rebase or force-push an area branch. Resolve conflicts by pulling `main` and committing the fix.
 - Commit messages: `type(scope): what`, for example `feat(api): ...`, `fix(frontend): ...`, `docs: ...`.
 - Small PRs that do one thing are reviewed faster.
 
@@ -60,15 +65,15 @@ Rules:
 
 ## Integration on the lead's laptop
 
-The lead keeps five folders of the same repo (git worktrees): one per member branch, plus `integration/`. In `integration/` the lead runs:
+The lead keeps six folders of the same repo (git worktrees): one per area branch, plus `integration/`. In `integration/` the lead runs:
 
 ```bash
 tools/lead/integrate.sh
 tools/lead/integrate.sh --quick
-tools/lead/integrate.sh ayhan yunis
+tools/lead/integrate.sh back front
 ```
 
-The script fetches, updates the member folders, rebuilds a local `integration` branch as `main` plus every member branch merged on top, runs tests and `docker compose up -d --build` when they exist, and prints a status table. A branch that conflicts is skipped and marked CONFLICT; the others continue. `--quick` skips tests and Docker. Named branches limit the run to those branches. The `integration` branch is never pushed.
+The script fetches, updates the area folders, rebuilds a local `integration` branch as `main` plus every area branch merged on top, runs tests and `docker compose up -d --build` when they exist, and prints a status table. A branch that conflicts is skipped and marked CONFLICT; the others continue. `--quick` skips tests and Docker. Named branches limit the run to those branches. The `integration` branch is never pushed.
 
 A PR is merged on GitHub only after its branch passed here. If your branch shows CONFLICT, run `git pull origin main`, fix, and push.
 

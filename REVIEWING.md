@@ -11,7 +11,7 @@ cd ~/Desktop/Chudles/integration
 tools/lead/integrate.sh            # add --quick to skip tests and Docker
 ```
 
-It merges `main` plus every member branch into the local `integration` branch and prints `merged`, `nothing new` or `CONFLICT: <files>` per branch, then the test and Docker results. Merge on GitHub only branches marked `merged`, and only when tests and Docker are fine.
+It merges `main` plus every area branch into the local `integration` branch and prints `merged`, `nothing new` or `CONFLICT: <files>` per branch, then the test and Docker results. Merge on GitHub only branches marked `merged`, and only when tests and Docker are fine.
 
 ## 2. The whole PR is fine
 
@@ -42,10 +42,10 @@ For a one-line fix, leave a suggestion in the GitHub diff view (the ± button in
 
 ## 4. Fix it yourself, then merge
 
-The member's branch is already open in its own folder, so work there:
+The area branch is already open in its own folder, so work there:
 
 ```bash
-cd ~/Desktop/Chudles/ayhan
+cd ~/Desktop/Chudles/back
 git pull
 git commit -am "fix(api): use change_status"
 git push
@@ -56,20 +56,20 @@ Tell the member in a comment on the PR (mention their GitHub login) so they run 
 
 ## 5. Take only part of a PR
 
-GitHub has no button for this. Copy the parts you want onto your own branch, open a PR with them, and close the original.
+GitHub has no button for this. Copy the parts you want onto another branch, open a PR with them, and close the original.
 
 ```bash
-cd ~/Desktop/Chudles/asif-habilov
+cd ~/Desktop/Chudles/ml
 git pull origin main
-git fetch origin ayhan
-git checkout origin/ayhan -- api/app/routes.py api/tests/test_routes.py
+git fetch origin back
+git checkout origin/back -- api/app/routes.py api/tests/test_routes.py
 git commit -m "feat(api): document routes (from #12)"
 git push
-gh pr create --base main --head asif-habilov --fill
+gh pr create --base main --head ml --fill
 gh pr close 12 --comment "Took routes and tests in the new PR; left the schema change out because ..."
 ```
 
-Only some changes inside a file: replace the `git checkout` line with `git checkout -p origin/ayhan -- api/app/services.py` and answer `y` or `n` for each change.
+Only some changes inside a file: replace the `git checkout` line with `git checkout -p origin/back -- api/app/services.py` and answer `y` or `n` for each change.
 
 Only some commits: `git cherry-pick <sha1> <sha2>`.
 
