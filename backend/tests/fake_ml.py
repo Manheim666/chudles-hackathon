@@ -19,6 +19,7 @@ reply: dict = {
     "status": 200,
     "delay": 0.0,
 }
+requests: list[dict] = []
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -29,7 +30,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"status": "ok", "model_version": "fake", "llm": "up"})
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        requests.append(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"))
         time.sleep(reply["delay"])
         self._send(reply["status"], reply.get(self.path.strip("/"), {}))
 

@@ -32,7 +32,7 @@ STAFF = {
     "QEBUL": ("qəbul, bakalavr, magistratura, attestat", "Lalə Məmmədova", "#0F6E75",
               [("Lalə Məmmədova", "komissiyanın katibi")]),
     "UMUMI": ("sorğu, təklif, dəvət, təmir, təsərrüfat", "Rəşad Quliyev", "#A04A12",
-              [("Elçin Babayev", "mühəndis"), ("Rəşad Quliyev", "təsərrüfat müdiri")]),
+              [("Məleykə Abbaszadə", "mühəndis"), ("Rəşad Quliyev", "təsərrüfat müdiri")]),
     "BEYNELXALQ": ("mübadilə, xarici, beynəlxalq, konfrans", "Nicat Rzayev", "#A8326A",
                    [("Nicat Rzayev", "beynəlxalq əlaqələr üzrə mütəxəssis")]),
     "ELM": ("elmi, tədqiqat, dissertasiya, qrant", "Tural Səfərov", "#5B3FA0",
@@ -53,7 +53,7 @@ SAMPLES = [
               "Tələbələr onlayn dərslərə və tapşırıqlara qoşula bilmirlər. Yataqxanalarda simsiz şəbəkənin gücləndirilməsini xahiş edirik.\n\nHörmətlə,\nKomitənin sədri",
          ev=["yataqxanalarda internet bağlantısı", "Tələbələr", "simsiz şəbəkənin gücləndirilməsini"],
          votes=[T, TI, T, TI, T], status="sent", final=TI,
-         derk="E. Babayev — yataqxanalarda şəbəkə avadanlığını yoxlayıb təklif hazırlayın.",
+         derk="M. Abbaszadə — yataqxanalarda şəbəkə avadanlığını yoxlayıb təklif hazırlayın.",
          final_derk="A. Həsənli — İT bölməsi ilə birlikdə yataqxanalarda internet probleminin həlli üzrə tədbir planı hazırlayın."),
     dict(day=6, at="15:00", sender="Riyaziyyat kafedrası", type="Daxili məktub", title="Əməkdaşların məzuniyyət cədvəlinin təsdiqi",
          urg="Adi", dl=10, src="eds", out="RK-12",
@@ -73,7 +73,7 @@ SAMPLES = [
          text="Təsərrüfat şöbəsinə\n\nBaş korpusun 214 saylı auditoriyasında proyektor iki həftədir işləmir. "
               "Mühazirələr slaydsız keçirilir. Avadanlığın təmir edilməsini və ya dəyişdirilməsini xahiş edirəm.\n\nTofiq Əhmədov, baş müəllim",
          ev=["proyektor iki həftədir işləmir", "Avadanlığın təmir edilməsini"],
-         votes=[T, TH, T, T, T], status="sent", derk="E. Babayev — 214 saylı auditoriyada proyektoru yoxlayıb təmir edin."),
+         votes=[T, TH, T, T, T], status="sent", derk="M. Abbaszadə — 214 saylı auditoriyada proyektoru yoxlayıb təmir edin."),
     dict(day=5, at="14:40", sender="Elmi Şura katibliyi", type="Daxili məktub", title="Doktorantura qəbulu üzrə sənədlərin təqdimi",
          urg="Orta", dl=9, src="eds", out="EŞ-44",
          text="Elmi işlər üzrə prorektora\n\nDoktorantura və dissertantura qəbulu üzrə iddiaçıların sənədləri qəbul edilmişdir. "
@@ -229,7 +229,7 @@ SAMPLES = [
               "Cavabınızı yaxın günlərdə gözləyirik.\n\nƏlavə: audit hesabatı (14 vərəq), xərc smetası (3 vərəq).\n\nHörmətlə,\nBaş direktor İ. Sadıqov",
          ev=["enerji auditinin nəticələri", "İstilik sisteminin yenilənməsi", "texniki xidmət", "xərc smetası"],
          votes=[T, T, M, T, M], status="pending_review",
-         derk="E. Babayev — audit tövsiyələrini nəzərdən keçirib Maliyyə şöbəsi ilə birgə cavab layihəsini hazırlayın."),
+         derk="M. Abbaszadə — audit tövsiyələrini nəzərdən keçirib Maliyyə şöbəsi ilə birgə cavab layihəsini hazırlayın."),
     dict(day=0, at=38, sender="AzərElm İnkişaf Fondu", type="Müqavilə", title="Qrant layihəsinin maliyyələşdirilməsi müqaviləsi",
          urg="Təcili", dl=1, src="email", out="AEF-2026/417",
          text="Universitetin rektoruna\n\nHörmətli rektor,\n\nFondun 2026-cı il qrant müsabiqəsinin nəticələrinə əsasən «Xəzər sahilinin ekoloji monitorinqi» layihəsi "
@@ -244,7 +244,7 @@ SAMPLES = [
               "tələbələr xəstələnir. Problemin təcili həll edilməsini xahiş edirəm.\n\nRauf Məmmədov, 3-cü kurs",
          ev=["yataqxanada", "istilik sistemi işləmir", "tələbələr", "təcili həll edilməsini"],
          votes=[T, TI, T, T, TI], status="pending_review",
-         derk="E. Babayev — 3 saylı yataqxanada istilik sistemini təcili yoxlayıb nəticə barədə məlumat verin."),
+         derk="M. Abbaszadə — 3 saylı yataqxanada istilik sistemini təcili yoxlayıb nəticə barədə məlumat verin."),
 ]
 
 
@@ -322,7 +322,7 @@ def seed(reset: bool = False) -> None:
                 per_department_scores=shares, votes=[], source="classifier", evidence=s["ev"], derkenar_draft=s["derk"],
                 model_name="nümunə (seed)", latency_ms=0, created_at=received,
             ))
-            db.add(AuditEvent(document_id=doc.id, actor="Sistem", text="Nümunə sənəd (seed) əlavə edildi", time=received))
+            db.add(AuditEvent(document_id=doc.id, actor="Sistem", text="Nümunə sənəd əlavə edildi", time=received))
             if s["status"] == "routed":
                 db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=_executor(dept, s["derk"]).id,
                                   derkenar_text=s["derk"], decided_by="ai", decided_at=received + timedelta(minutes=1)))
@@ -338,7 +338,7 @@ def seed(reset: bool = False) -> None:
                 exe = _executor(final, s.get("final_derk", s["derk"]))
                 db.add(Assignment(document_id=doc.id, department_id=final.id, executor_id=exe.id,
                                   derkenar_text=s.get("final_derk", s["derk"]), decided_by="user", decided_at=when))
-                db.add(AuditEvent(document_id=doc.id, actor="Kargüzar", text=f"Təsdiqləndi və {final.name} şöbəsinə göndərildi", time=when))
+                db.add(AuditEvent(document_id=doc.id, actor="Kargüzar", text=f"Təsdiqləndi və göndərildi: {final.name}", time=when))
         db.commit()
     finally:
         db.close()
