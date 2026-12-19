@@ -4,17 +4,13 @@ import { Icon } from "@/components/Icon";
 import { LogoMark } from "@/components/Logo";
 import { api } from "@/lib/api";
 import { buildText, checkForm, COURSE, EMPTY, EXTS, MAX_MB, type Form } from "@/lib/student";
+import { FACULTIES as ALL_FACULTIES } from "@/lib/units";
 
 // Student-facing request form. Each request goes to POST /documents as text; the admin side
 // routes it with AI like any other incoming letter.
 
 const TYPES = ["Arayış", "Transkript", "Yataqxana", "Akademik məzuniyyət", "Təqaüd", "İmtahan və qiymət", "Təhsil haqqı", "Digər"];
-const FACULTIES = [
-  "Mexanika-riyaziyyat", "Tətbiqi riyaziyyat və kibernetika", "Fizika", "Kimya", "Biologiya",
-  "Ekologiya və torpaqşünaslıq", "Coğrafiya", "Geologiya", "Filologiya", "Jurnalistika", "Tarix",
-  "Beynəlxalq münasibətlər və iqtisadiyyat", "Hüquq", "Sosial elmlər və psixologiya", "Şərqşünaslıq",
-  "Kitabxanaçılıq-informasiya", "İlahiyyat", "Digər",
-];
+const FACULTIES = [...ALL_FACULTIES, "Digər"];
 export default function SendPage() {
   const [f, setF] = useState<Form>(EMPTY);
   const [files, setFiles] = useState<File[]>([]);

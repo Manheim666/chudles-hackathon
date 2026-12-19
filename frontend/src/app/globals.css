@@ -588,3 +588,12 @@ details.history[open] { padding-bottom: 14px; }
 .st-files .trunc { flex: 1; min-width: 0; }
 .st-done { align-items: flex-start; gap: 12px; }
 .st-num { font-family: var(--display); color: var(--primary); }
+
+.login-wrap { max-width: 520px; padding-top: 6vh; }
+.role-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.role-pick button { height: 44px; border: 1px solid var(--field); border-radius: 11px; background: var(--surface); color: var(--ink-2); font-weight: 500; transition: border-color 0.15s, background 0.15s; }
+.role-pick button:hover { border-color: var(--field-hover); }
+.role-pick button.on { border-color: var(--primary); background: var(--primary-soft, var(--surface-2)); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--primary) inset; }
+.role-pick button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.role-hint { margin: 10px 0 0; font-size: 13px; }
+@media (max-width: 480px) { .role-pick { grid-template-columns: 1fr; } }
