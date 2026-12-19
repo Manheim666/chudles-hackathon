@@ -88,7 +88,7 @@ export function ChatWidget() {
                           <button type="button" className="chat-chip" aria-expanded={shown === id} onClick={() => setShown(shown === id ? null : id)}>
                             [{s.n}] {s.title}{s.section ? ` · ${s.section}` : ""}
                           </button>
-                          {shown === id && <p className="chat-excerpt">{s.excerpt}</p>}
+                          {shown === id && <p className="chat-excerpt">{s.excerpt}{s.url && <a href={s.url} target="_blank" rel="noreferrer">Mənbəyə keç</a>}</p>}
                         </div>
                       );
                     })}
