@@ -4,16 +4,20 @@ Order of preference:
 - .txt/.eml/.docx: plain text.
 - .pdf: embedded text if the PDF is digital; if it is a scan (no text layer),
   render pages to images with pdf2image + Poppler, or else take the embedded page images.
+- .docx without text (a photographed letter pasted into Word): its embedded images.
 - .jpg/.png: the image itself.
-Images are read by Tesseract OCR (`aze` pack) first; the pipeline asks the vision model
-page by page only when the OCR text does not look readable.
+Files are recognised by their first bytes too, so a PDF saved as .docx is still read as a PDF.
+Images are read by Tesseract OCR (`aze` pack) first. When Tesseract is not confident (handwriting),
+the pipeline sends the page images to the vision model instead.
 """
 import base64
 import email
+import hashlib
 import importlib.util
 import io
 import logging
-import re
+import os
+import zipfile
 from dataclasses import dataclass, field
 from email import policy
 from pathlib import Path
@@ -25,6 +29,8 @@ IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 TEXT_EXT = {".txt", ".md"}
 MAX_PAGES = 4
 MAX_IMAGE_SIDE = 1600
+OCR_MIN_CONFIDENCE = 60
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 
 @dataclass
@@ -41,6 +47,9 @@ def _b64(data: bytes) -> str:
 
 def read_file(path: Path) -> Intake:
     ext = path.suffix.lower()
+    with path.open("rb") as f:
+        if f.read(5) == b"%PDF-":
+            ext = ".pdf"
     if ext in TEXT_EXT:
         return Intake(text=path.read_text(encoding="utf-8", errors="replace"))
     if ext == ".eml":
@@ -57,7 +66,8 @@ def read_file(path: Path) -> Intake:
         for table in d.tables:
             for row in table.rows:
                 parts.append(" | ".join(c.text for c in row.cells))
-        return Intake(text="\n".join(p for p in parts if p.strip()))
+        text = "\n".join(p for p in parts if p.strip())
+        return Intake(text=text) if text.strip() else _docx_images(path)
     if ext == ".pdf":
         from pypdf import PdfReader
 
@@ -137,7 +147,32 @@ def _embedded_page_images(path: Path, reader) -> Intake:
     return out
 
 
-def tesseract_ocr(paths: list[Path]) -> str | None:
+def _docx_images(path: Path) -> Intake:
+    out, seen = Intake(), set()
+    with zipfile.ZipFile(path) as z:
+        for name in sorted(z.namelist()):
+            if not name.startswith("word/media/") or Path(name).suffix.lower() not in IMAGE_EXT:
+                continue
+            data = z.read(name)
+            digest = hashlib.sha256(data).digest()
+            if digest in seen or len(out.image_paths) >= MAX_PAGES:
+                continue
+            seen.add(digest)
+            suffix = Path(name).suffix.lower()
+            if importlib.util.find_spec("PIL") is not None:
+                from PIL import Image
+
+                data, suffix = _as_png(Image.open(io.BytesIO(data))), ".png"
+            p = path.with_name(f"{path.stem}_p{len(out.image_paths) + 1}{suffix}")
+            p.write_bytes(data)
+            out.image_paths.append(p)
+            out.images_b64.append(_b64(data))
+    if not out.images_b64:
+        out.note = "Word sənədində nə mətn, nə də şəkil var"
+    return out
+
+
+def tesseract_ocr(paths: list[Path]) -> tuple[str, float] | None:
     try:
         import pytesseract
         from PIL import Image
@@ -145,15 +180,21 @@ def tesseract_ocr(paths: list[Path]) -> str | None:
         log.warning("Tesseract OCR skipped: pytesseract or Pillow is not installed")
         return None
     pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
+    lines: dict[tuple, list[str]] = {}
+    confidences = []
     try:
-        text = "\n".join(pytesseract.image_to_string(Image.open(p), lang="aze+eng") for p in paths)
+        for page, p in enumerate(paths):
+            with Image.open(p) as image:
+                gray = image.convert("L")
+            gray.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+            data = pytesseract.image_to_data(gray, lang="aze+eng", output_type=pytesseract.Output.DICT)
+            for i, word in enumerate(data["text"]):
+                if word.strip():
+                    lines.setdefault((page, data["block_num"][i], data["par_num"][i], data["line_num"][i]), []).append(word)
+                    confidences.append(float(data["conf"][i]))
     except Exception as e:
         log.warning("Tesseract OCR failed: %r", e)
         return None
-    return text.strip() or None
-
-
-def looks_readable(text: str | None) -> bool:
-    words = re.findall(r"[^\W\d_]{3,}", text or "")
-    letters = len(re.sub(r"\s", "", text or ""))
-    return len(words) >= 15 and sum(map(len, words)) >= 0.6 * letters
+    if not confidences:
+        return None
+    return "\n".join(" ".join(words) for words in lines.values()), sum(confidences) / len(confidences)

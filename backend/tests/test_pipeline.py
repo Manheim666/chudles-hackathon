@@ -1,8 +1,10 @@
 """Pipeline test with Ollama replaced by a stub and the ML service by tests/fake_ml.py (test-only).
 
 Run from backend/:  .venv/Scripts/python -m tests.test_pipeline
-Checks: ML routed -> auto-routed, needs_review -> review queue, ML down -> review queue with the
-step-2 department suggested, unknown label -> review queue, model down -> review queue with error.
+Checks: ML routed -> auto-routed before the LLM steps, needs_review -> review queue, ML down -> review queue
+with the extraction department suggested, unknown label -> review queue, model down -> still routed by the ML
+service, both down -> review queue with error; scans: confident Tesseract text -> classified as text,
+handwriting -> page images go to the ML service and to the extraction model.
 """
 import asyncio
 import dataclasses
@@ -31,12 +33,12 @@ from app.seed import seed  # noqa: E402
 UMUMI, MALIYYE = "Ümumi şöbə", "Maliyyə departamenti"
 
 
-vision_calls: list[int] = []
+extraction_calls: list[dict] = []
 
 
-def make_stub(main_dept: str = MALIYYE, fail: bool = False, vision_text: str | None = None):
+def make_stub(main_dept: str = MALIYYE, fail: bool = False):
     async def chat_json(messages, schema, **kw):
-        assert not any(m.get("images") for m in messages), "extraction must get text, never images"
+        extraction_calls.append({"images": len(messages[-1].get("images") or []), "status": status_now()})
         if fail:
             raise AIUnavailable("stub: down")
         return {"doc_type": "Şikayət", "subject": "Dam sızması", "sender": "Test", "outgoing_number": None,
@@ -44,14 +46,19 @@ def make_stub(main_dept: str = MALIYYE, fail: bool = False, vision_text: str | N
                 "department": main_dept, "evidence": ["su sızması", "Təmir"], "urgency": "Təcili"}
 
     async def chat(messages, **kw):
-        if messages[-1].get("images"):
-            vision_calls.append(len(messages[-1]["images"]))
-            if vision_text is None:
-                raise AIUnavailable("stub: vision down")
-            return vision_text
-        return "E. Babayev — dam örtüyünü yoxlayıb təmir edin."
+        return "M. Abbaszadə — dam örtüyünü yoxlayıb təmir edin."
 
     return chat_json, chat
+
+
+current_doc: list[int] = [0]
+
+
+def status_now() -> str:
+    db = SessionLocal()
+    status = db.get(Document, current_doc[0]).status
+    db.close()
+    return status
 
 
 SCAN_JPEG = (Path(__file__).parent.parent / "app" / "seed_assets" / "skan_yataqxana.jpg").read_bytes()
@@ -81,8 +88,10 @@ def ccitt_page(image: Image.Image) -> dict:
 
 
 def letter_image(text: str) -> Image.Image:
-    font_file = Path("C:/Windows/Fonts/arial.ttf")
-    font = ImageFont.truetype(str(font_file), 28) if font_file.exists() else ImageFont.load_default(size=28)
+    fonts = [Path(f) for f in ("C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                               "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/Library/Fonts/Arial.ttf")]
+    font_file = next((f for f in fonts if f.exists()), None)
+    font = ImageFont.truetype(str(font_file), 28) if font_file else ImageFont.load_default(size=28)
     image = Image.new("L", (1400, 60 + 44 * len(text.splitlines())), 255)
     ImageDraw.Draw(image).multiline_text((40, 30), text, fill=0, font=font, spacing=14)
     return image
@@ -124,6 +133,9 @@ def new_doc(text: str, file_path: Path | None = None) -> int:
 
 async def run(doc_id, chat_json, chat):
     pipeline.chat_json, pipeline.chat = chat_json, chat
+    current_doc[0] = doc_id
+    extraction_calls.clear()
+    fake_ml.requests.clear()
     await pipeline.process(doc_id)
     db = SessionLocal()
     d = db.get(Document, doc_id)
@@ -133,7 +145,8 @@ async def run(doc_id, chat_json, chat):
     out = dict(events=" | ".join(events), status=d.status, error=d.error, assigned=bool(d.assignment), last_event=last_event,
                dept=dec.suggested_department.name if dec else None, confidence=dec.confidence if dec else None,
                source=dec.source if dec else None, model=dec.model_name if dec else None,
-               scores=dec.per_department_scores if dec else None, draft=dec.derkenar_draft if dec else None)
+               scores=dec.per_department_scores if dec else None, draft=dec.derkenar_draft if dec else None,
+               assigned_derkenar=d.assignment.derkenar_text if d.assignment else None, step=d.processing_step)
     db.close()
     return out
 
@@ -147,7 +160,10 @@ async def main():
     assert r["status"] == "routed" and r["assigned"] and r["dept"] == UMUMI, r
     assert r["confidence"] == 0.93 and r["source"] == "classifier" and r["model"] == "router fake" and r["draft"], r
     assert r["scores"] == {UMUMI: 0.61, MALIYYE: 0.2}, r
-    print("ok  ML sure -> auto-routed to the taxonomy department, router model stored")
+    assert r["assigned_derkenar"] == r["draft"] and r["step"] == "done", r
+    assert extraction_calls == [{"images": 0, "status": "routed"}], extraction_calls
+    assert fake_ml.requests == [{"text": text, "images": []}], fake_ml.requests
+    print("ok  ML sure -> routed before the LLM extraction starts, dərkənar filled in afterwards")
 
     fake_ml.reply["classify"] = {**ok_reply, "needs_review": True, "source": "llm", "confidence": 0.55}
     r = await run(new_doc(text), *make_stub())
@@ -178,8 +194,18 @@ async def main():
     print("ok  ML error 500 -> review queue")
 
     r = await run(new_doc(text), *make_stub(fail=True))
+    assert r["status"] == "routed" and r["dept"] == UMUMI and "stub" in r["error"] and r["step"] == "done", r
+    assert "Sahələr və dərkənar hazırlanmadı" in r["last_event"], r
+    print("ok  model down, ML sure -> still routed, missing fields noted")
+
+    real = pipeline.settings
+    pipeline.settings = dataclasses.replace(real, ml_url="http://127.0.0.1:9")
+    try:
+        r = await run(new_doc(text), *make_stub(fail=True))
+    finally:
+        pipeline.settings = real
     assert r["status"] == "pending_review" and r["confidence"] is None and "stub" in r["error"], r
-    print("ok  model down -> review queue with error, no crash")
+    print("ok  model and ML down -> review queue with error, no crash")
 
     await check_scans()
 
@@ -198,11 +224,23 @@ Hörmətlə, yataqxana sakinləri adından Rauf Məmmədov"""
 async def with_ocr(ocr, doc_id, stub):
     real = intake.tesseract_ocr
     intake.tesseract_ocr = ocr
-    vision_calls.clear()
     try:
         return await run(doc_id, *stub)
     finally:
         intake.tesseract_ocr = real
+
+
+def docx_with_image(folder: Path) -> Path:
+    import docx
+
+    image = folder / "page.png"
+    letter_image(LETTER).save(image)
+    d = docx.Document()
+    d.add_picture(str(image))
+    d.add_picture(str(image))
+    path = folder / f"{os.urandom(4).hex()}.docx"
+    d.save(path)
+    return path
 
 
 async def check_scans():
@@ -217,35 +255,44 @@ async def check_scans():
             assert max(im.size) <= intake.MAX_IMAGE_SIDE, im.size
         print(f"ok  scanned PDF with a {name} page -> PNG page image")
 
-    assert intake.looks_readable(LETTER)
-    assert not intake.looks_readable("|| ~ ,. 1l I| ;; :: __ -- ~~ 11 ii .. ,, ''")
-    assert not intake.looks_readable(None)
-    print("ok  readability check: letter text yes, OCR noise no")
+    disguised = folder / "skan.docx"
+    disguised.write_bytes(scanned_pdf(folder).read_bytes())
+    assert len(intake.read_file(disguised).images_b64) == 1
+    print("ok  a PDF saved as .docx is read as a PDF")
+
+    got = intake.read_file(docx_with_image(folder))
+    assert got.text == "" and len(got.images_b64) == 1 and got.image_paths[0].suffix == ".png", got
+    print("ok  Word file holding only a photo -> one page image (duplicates dropped)")
 
     pdf = scanned_pdf(folder, flate_page(letter_image(LETTER)))
-    r = await with_ocr(lambda paths: LETTER, new_doc("", pdf), make_stub())
-    assert r["status"] == "routed" and r["dept"] == UMUMI and not vision_calls, r
-    print("ok  readable Tesseract text -> classified, vision model not called")
+    r = await with_ocr(lambda paths: (LETTER, 91.0), new_doc("", pdf), make_stub())
+    assert r["status"] == "routed" and r["dept"] == UMUMI, r
+    assert fake_ml.requests == [{"text": LETTER, "images": []}] and extraction_calls[0]["images"] == 0, extraction_calls
+    print("ok  confident Tesseract text -> classified as text")
 
-    noise = "|| ~ ,. 1l I| ;;"
-    r = await with_ocr(lambda paths: noise, new_doc("", pdf), make_stub(vision_text=LETTER))
-    assert r["status"] == "routed" and vision_calls == [1] and "səhifə-səhifə" in r["events"], (r, vision_calls)
-    print("ok  unreadable Tesseract text -> vision model reads each page, text classified")
+    for name, ocr in [("handwriting", lambda paths: ("Ӝ ӂ ҹ ,. 1l", 35.0)), ("no Tesseract", lambda paths: None)]:
+        r = await with_ocr(ocr, new_doc("", pdf), make_stub())
+        sent = fake_ml.requests[0]
+        assert sent["text"] == "" and len(sent["images"]) == 1, sent
+        assert r["status"] == "routed" and r["dept"] == UMUMI and "əlyazma" in r["events"], r
+        assert extraction_calls[0]["images"] == 1, extraction_calls
+        print(f"ok  {name} -> page images classified by the ML service, fields read from the image")
 
-    r = await with_ocr(lambda paths: noise, new_doc("", pdf), make_stub())
-    assert r["status"] == "routed" and "Tesseract mətni" in r["events"], r
-    print("ok  vision model down, Tesseract text unclear -> Tesseract text still used")
+    sure = fake_ml.reply["classify"]
+    fake_ml.reply["classify"] = {**sure, "label": None, "source": "llm", "needs_review": True, "confidence": 0.0}
+    try:
+        r = await with_ocr(lambda paths: None, new_doc("", pdf), make_stub())
+    finally:
+        fake_ml.reply["classify"] = sure
+    assert r["status"] == "pending_review" and r["dept"] == MALIYYE and "təyin edə bilmədi" in r["last_event"], r
+    print("ok  vision model unsure -> review queue, extraction department suggested")
 
-    r = await with_ocr(lambda paths: None, new_doc("", pdf), make_stub())
-    assert r["status"] == "pending_review" and "Skandan mətn" in r["error"], r
-    print("ok  no Tesseract and vision model down -> review queue with a clear error")
-
-    real_text = intake.tesseract_ocr(intake.read_file(scanned_pdf(folder, flate_page(letter_image(LETTER)))).image_paths)
-    if real_text is None:
+    real = intake.tesseract_ocr(intake.read_file(scanned_pdf(folder, flate_page(letter_image(LETTER)))).image_paths)
+    if real is None:
         print("skip real Tesseract check: Tesseract with the aze pack is not available here")
     else:
-        assert intake.looks_readable(real_text) and "yataqxana" in real_text.lower(), real_text
-        print("ok  real Tesseract reads the Azerbaijani letter from a Flate scan")
+        assert real[1] >= intake.OCR_MIN_CONFIDENCE and "yataqxana" in real[0].lower(), real
+        print(f"ok  real Tesseract reads the Azerbaijani letter from a Flate scan (confidence {real[1]:.0f})")
 
 
 async def check_cancel(text: str):

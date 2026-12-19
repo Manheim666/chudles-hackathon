@@ -17,6 +17,7 @@ os.environ["IMAP_HOST"] = ""
 from tests import fake_ml  # noqa: E402
 
 os.environ["ML_URL"] = f"http://127.0.0.1:{fake_ml.start()}"
+fake_ml.reply["classify"] = {**fake_ml.reply["classify"], "needs_review": True}
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -41,7 +42,7 @@ def wait_until_processed(client: TestClient, doc_id: int, seconds: float = 15) -
     end = time.time() + seconds
     while time.time() < end:
         doc = client.get(f"/documents/{doc_id}").json()
-        if doc["status"] != "processing":
+        if doc["status"] != "processing" and doc["processing_step"] in ("done", "failed"):
             return doc
         time.sleep(0.2)
     raise AssertionError(f"document {doc_id} still processing after {seconds}s")

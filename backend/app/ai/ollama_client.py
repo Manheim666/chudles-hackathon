@@ -24,7 +24,6 @@ async def chat(
     temperature: float = 0.1,
     model: str | None = None,
     num_predict: int | None = None,
-    timeout: float | None = None,
 ) -> str:
     payload: dict[str, Any] = {
         "model": model or settings.model_name,
@@ -32,6 +31,7 @@ async def chat(
         "stream": False,
         # Thinking models (gemma4) otherwise spend num_predict on reasoning and return empty content.
         "think": False,
+        "keep_alive": settings.keep_alive,
         "options": {"temperature": temperature},
     }
     if schema is not None:
@@ -39,7 +39,7 @@ async def chat(
     if num_predict:
         payload["options"]["num_predict"] = num_predict
     try:
-        async with httpx.AsyncClient(timeout=timeout or settings.ollama_timeout) as client:
+        async with httpx.AsyncClient(timeout=settings.ollama_timeout) as client:
             r = await client.post(f"{settings.ollama_url}/api/chat", json=payload)
     except httpx.TimeoutException as e:
         raise AIUnavailable("Model vaxtında cavab vermədi") from e
