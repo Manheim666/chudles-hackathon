@@ -56,7 +56,8 @@ def test_login(c: TestClient):
     assert r.status_code == 200 and r.json()["role"] == "admin" and r.json()["token"].count(".") == 2
     clerk = c.post("/auth/login", json={"username": "filologiya", "password": "filol123"}).json()
     assert clerk["role"] == "clerk" and clerk["unit"] == "Filologiya fakültəsi" and "password" not in clerk
-    for body in [{"username": "admin", "password": "wrong"}, {"username": "nobody", "password": "x"}]:
+    for body in [{"username": "admin", "password": "wrong"}, {"username": "nobody", "password": "x"},
+                 {"username": "admin", "password": "şifrə"}]:
         assert c.post("/auth/login", json=body).status_code == 401
     assert c.post("/auth/login", json={"username": "admin"}).status_code == 422
     print("ok  login: admin and clerk accepted, wrong or missing password refused")
