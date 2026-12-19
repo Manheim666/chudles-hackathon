@@ -261,6 +261,8 @@ async def reprocess(doc_id: int, db: Session = Depends(get_db)):
     if doc.assignment:
         db.delete(doc.assignment)
     doc.status, doc.processing_step, doc.error = "processing", "queued", None
+    if doc.file_path:
+        doc.text = ""
     add_event(db, doc.id, "Sistem", "Yenidən AI emalına göndərildi")
     db.commit()
     db.refresh(doc)

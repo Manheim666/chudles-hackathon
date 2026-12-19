@@ -211,7 +211,14 @@ def test_reprocess_and_derkenar(c: TestClient):
     r = c.post(f"/documents/{own['id']}/derkenar", json={"department_id": dept["id"]})
     assert r.status_code == 503 and "AI" in r.json()["detail"]
     assert c.post(f"/documents/{own['id']}/derkenar", json={"department_id": 999999}).status_code == 400
-    print("ok  reprocess: samples refused, own documents rerun; dərkənar draft is 503 when the model is down")
+    r = c.post("/documents", files={"file": ("yenidən.txt", "Faylın əsl mətni".encode(), "text/plain")})
+    file_doc = wait_until_processed(c, r.json()["id"])
+    with SessionLocal() as db:
+        db.get(Document, file_doc["id"]).text = "köhnə OCR səs-küyü"
+        db.commit()
+    assert c.post(f"/documents/{file_doc['id']}/reprocess").json() == {"ok": True}
+    assert wait_until_processed(c, file_doc["id"])["text"] == "Faylın əsl mətni"
+    print("ok  reprocess: samples refused, own documents rerun, files read again; dərkənar draft is 503 when the model is down")
 
 
 def test_departments_and_settings_need_admin(c: TestClient):

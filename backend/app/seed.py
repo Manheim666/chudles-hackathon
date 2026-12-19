@@ -322,7 +322,7 @@ def seed(reset: bool = False) -> None:
                 per_department_scores=shares, votes=[], source="classifier", evidence=s["ev"], derkenar_draft=s["derk"],
                 model_name="nümunə (seed)", latency_ms=0, created_at=received,
             ))
-            db.add(AuditEvent(document_id=doc.id, actor="Sistem", text="Nümunə sənəd (seed) əlavə edildi", time=received))
+            db.add(AuditEvent(document_id=doc.id, actor="Sistem", text="Nümunə sənəd əlavə edildi", time=received))
             if s["status"] == "routed":
                 db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=_executor(dept, s["derk"]).id,
                                   derkenar_text=s["derk"], decided_by="ai", decided_at=received + timedelta(minutes=1)))

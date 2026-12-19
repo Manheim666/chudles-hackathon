@@ -146,7 +146,8 @@ async def run(doc_id, chat_json, chat):
                dept=dec.suggested_department.name if dec else None, confidence=dec.confidence if dec else None,
                source=dec.source if dec else None, model=dec.model_name if dec else None,
                scores=dec.per_department_scores if dec else None, draft=dec.derkenar_draft if dec else None,
-               assigned_derkenar=d.assignment.derkenar_text if d.assignment else None, step=d.processing_step)
+               assigned_derkenar=d.assignment.derkenar_text if d.assignment else None, step=d.processing_step,
+               text=d.text)
     db.close()
     return out
 
@@ -274,9 +275,9 @@ async def check_scans():
         r = await with_ocr(ocr, new_doc("", pdf), make_stub())
         sent = fake_ml.requests[0]
         assert sent["text"] == "" and len(sent["images"]) == 1, sent
-        assert r["status"] == "routed" and r["dept"] == UMUMI and "əlyazma" in r["events"], r
+        assert r["status"] == "routed" and r["dept"] == UMUMI and "əlyazma" in r["events"] and r["text"] == "", r
         assert extraction_calls[0]["images"] == 1, extraction_calls
-        print(f"ok  {name} -> page images classified by the ML service, fields read from the image")
+        print(f"ok  {name} -> page images classified by the ML service, fields read from the image, OCR noise not kept")
 
     sure = fake_ml.reply["classify"]
     fake_ml.reply["classify"] = {**sure, "label": None, "source": "llm", "needs_review": True, "confidence": 0.0}
