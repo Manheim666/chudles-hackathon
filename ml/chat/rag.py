@@ -74,7 +74,7 @@ def answer(index, question, model):
                                               {"role": "user", "content": f"Mənbələr:\n\n{sources}\n\nSual: {question}" + NO_THINK.get(model.split(":")[0], "")}]})
     text = re.sub(r"<think>.*?</think>", "", reply["message"]["content"], flags=re.DOTALL).strip()
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(found)})
-    return {"answer": text, "found": NOT_FOUND.rstrip(".") not in text and bool(cited),
+    return {"answer": text, "found": NOT_FOUND.rstrip(".") not in text,
             "sources": [{"n": n, "document": found[n - 1]["document"], "title": found[n - 1]["title"],
                          "section": found[n - 1]["section"], "excerpt": found[n - 1]["text"][:600]} for n in cited],
             "retrieved": [c["document"] for c in found]}

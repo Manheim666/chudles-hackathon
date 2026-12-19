@@ -49,7 +49,7 @@ response: {"answer": "... [1]", "found": true,
            "model": "gemma4:e4b"}
 ```
 
-`found` is false when the documents hold no answer; then `answer` is "Bu sual üzrə rəsmi sənədlərdə məlumat tapmadım." and `sources` is empty. The numbers in `[n]` match `sources[].n`. If Ollama is down or `CHAT_DOCS` is not set, the reply is 503 with an Azerbaijani `detail`. The first question builds the search index (about 20 s); later answers take a few seconds.
+`found` is false when the documents hold no answer; then `answer` is "Bu sual üzrə rəsmi sənədlərdə məlumat tapmadım." and `sources` is empty. The numbers in `[n]` match `sources[].n`. If Ollama is down or `CHAT_DOCS` is not set, the reply is 503 with an Azerbaijani `detail`. The service builds the search index in the background when it starts (about 20 s); answers then take a few seconds. An answer without any `[n]` marker still has `found` true, with empty `sources`.
 
 Set `CHAT_DOCS` to the document folders, separated by `:`, and `CHAT_MODEL` to the Ollama model. The organizers' documents may only be used inside the hackathon, so they stay out of git.
 

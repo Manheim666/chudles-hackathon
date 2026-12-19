@@ -1,4 +1,4 @@
-import functools, os, sys, urllib.request
+import functools, os, sys, threading, urllib.request
 from pathlib import Path
 
 import joblib
@@ -40,6 +40,10 @@ class ChatRequest(BaseModel):
 @functools.cache
 def chat_index():
     return build_index(CHAT_DOCS)
+
+
+if CHAT_DOCS:
+    threading.Thread(target=chat_index, daemon=True).start()
 
 
 @app.post("/chat")
