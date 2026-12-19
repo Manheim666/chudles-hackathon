@@ -3,12 +3,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/Logo";
 import { api, type Department } from "@/lib/api";
-import { checkLogin, ROLES, saveSession, type LoginErrors, type Role, type Session } from "@/lib/session";
+import { checkCredentials, ROLES, saveSession, type Credentials, type LoginErrors, type Role } from "@/lib/session";
 import { CENTRAL_OFFICE, FACULTIES } from "@/lib/units";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [s, setS] = useState<Session>({ name: "", role: "clerk", unit: "" });
+  const [s, setS] = useState<Credentials>({ name: "", role: "clerk", unit: "", password: "" });
   const [errors, setErrors] = useState<LoginErrors>({});
   const [departments, setDepartments] = useState<Department[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -21,10 +21,10 @@ export default function LoginPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = checkLogin(s);
+    const errs = checkCredentials(s);
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    saveSession(s);
+    saveSession({ name: s.name, role: s.role, unit: s.unit });
     router.replace("/");
   };
 
@@ -65,6 +65,11 @@ export default function LoginPage() {
             <label className="st-field st-wide">Ad, soyad
               <input className="st-inp" value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} autoComplete="name" aria-invalid={!!errors.name} />
               {errors.name && <span className="st-err">{errors.name}</span>}
+            </label>
+
+            <label className="st-field st-wide">Şifrə
+              <input className="st-inp" type="password" value={s.password} onChange={(e) => setS({ ...s, password: e.target.value })} autoComplete="current-password" aria-invalid={!!errors.password} />
+              {errors.password && <span className="st-err">{errors.password}</span>}
             </label>
 
             {s.role === "clerk" && (

@@ -2,7 +2,7 @@
 // @ts-nocheck -- run by node directly, which needs the .ts extension
 // Self-check: node --experimental-strip-types src/lib/session.check.ts
 import assert from "node:assert";
-import { checkLogin, initials, normalize, parseSession } from "./session.ts";
+import { checkCredentials, checkLogin, initials, normalize, parseSession } from "./session.ts";
 
 const clerk = { name: "Şölə Əfəndiyeva", role: "clerk", unit: "Filologiya" };
 
@@ -19,4 +19,7 @@ assert.deepStrictEqual(parseSession(JSON.stringify(clerk)), clerk);
 assert.strictEqual(parseSession(null), null);
 assert.strictEqual(parseSession("{broken"), null);
 assert.strictEqual(parseSession(JSON.stringify({ name: "X", role: "clerk", unit: "" })), null);
+assert.deepStrictEqual(checkCredentials({ ...clerk, password: "gizli123" }), {});
+assert.ok(checkCredentials({ ...clerk, password: "12345" }).password);
+assert.ok(!("password" in normalize({ ...clerk, password: "gizli123" })));
 console.log("session checks ok");

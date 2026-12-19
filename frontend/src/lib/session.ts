@@ -1,6 +1,8 @@
 export type Role = "clerk" | "department" | "admin";
 export type Session = { name: string; role: Role; unit: string };
-export type LoginErrors = Partial<Record<keyof Session, string>>;
+export type Credentials = Session & { password: string };
+export type LoginErrors = Partial<Record<keyof Credentials, string>>;
+export const MIN_PASSWORD = 6;
 
 export const ROLES: { id: Role; label: string; hint: string }[] = [
   { id: "clerk", label: "Kargüzar", hint: "Fakültəyə və ya şöbəyə gələn sənədləri qəbul edir, qeydiyyata alır və yönləndirir." },
@@ -15,6 +17,12 @@ export function checkLogin(s: Session): LoginErrors {
   if (s.name.trim().split(/\s+/).filter(Boolean).length < 2) errors.name = "Ad və soyadı yazın";
   if (!ROLES.some((r) => r.id === s.role)) errors.role = "Rolu seçin";
   if (s.role !== "admin" && !s.unit.trim()) errors.unit = s.role === "department" ? "Şöbəni seçin" : "Fakültəni və ya şöbəni seçin";
+  return errors;
+}
+
+export function checkCredentials(c: Credentials): LoginErrors {
+  const errors = checkLogin(c);
+  if (c.password.length < MIN_PASSWORD) errors.password = `Şifrə ən azı ${MIN_PASSWORD} simvol olmalıdır`;
   return errors;
 }
 
