@@ -1,0 +1,49 @@
+# ML service
+
+Routes a letter's text to one of the departments in `taxonomy.yaml`.
+
+1. TF-IDF + logistic regression decides when its confidence is at least 0.7.
+2. Otherwise gemma4:e4b (Ollama) decides.
+3. If gemma4's confidence is below 0.9, or Ollama fails, `needs_review` is true and the letter goes to the clerk (Karguzar).
+
+Results on the frozen test set are in `docs/metrics/`.
+
+## Run
+
+```bash
+pip install -r ml/requirements.txt
+ollama pull gemma4:e4b
+uvicorn --app-dir ml service:app --port 8001
+```
+
+The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). The file is not in git, because it is trained on the organizer letters. Build it on the lead's laptop with `ml/eval/score_test.py` and copy it over.
+
+## Contract (C2)
+
+`POST /classify` with body `{"text": "..."}`. The text must be 1 to 200 000 characters; anything else returns 422.
+
+```json
+{
+  "label": "QEBUL",
+  "name": "Qəbul komissiyası",
+  "confidence": 0.97,
+  "source": "llm",
+  "needs_review": false,
+  "top_k": [{"label": "QEBUL", "confidence": 0.26}, {"label": "TEDRIS", "confidence": 0.23}, {"label": "KADRLAR", "confidence": 0.19}],
+  "model_version": "9eb8fec"
+}
+```
+
+- `label` is a code from `taxonomy.yaml`, and `name` is its Azerbaijani name.
+- `source` is `classifier` or `llm`, depending on which stage decided.
+- `top_k` always comes from the classifier.
+
+`GET /health` returns `{"status": "ok", "model_version": "...", "llm": "up" | "down"}`.
+
+The backend should call `/classify` with a 30 s timeout. A timeout or an error means the letter needs review.
+
+## Tests
+
+```bash
+python -m unittest discover ml/tests
+```
