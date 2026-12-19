@@ -60,7 +60,13 @@ Before `ask` or `answer`, show your person the exact text and wait for their yes
 
 ## Staying up to date
 
-Notion is where you read what the team did. Before every prompt, a hook runs `tools/team/updates.py`. It reads the Notion Activity log and Questions and puts at the top of your context every new row by other people since your last prompt: their notes, and the GitHub events the Action copied there (pushes with commit messages, PRs, merges, issue changes, comments, reviews), plus new open questions addressed to your person. If Notion is not set up on this laptop (`team.py setup` not run) or cannot be reached, the hook reads GitHub directly instead and says so. To see the last 6 hours by hand, run `python3 tools/team/updates.py --all` (Windows: `python`).
+Before every prompt, a hook runs `tools/team/updates.py`. It reads GitHub and Notion separately, then checks them against each other:
+
+- From Notion: new Activity log rows by other people since your last prompt (their notes, and the GitHub events the Action copied there) and new open questions addressed to your person.
+- From GitHub: new pushes, PRs, merges, issue changes, comments and reviews by other people. Any that is not in Notion yet is shown with `[GitHub only, not in Notion yet]`, so you never miss it.
+- Every GitHub event of the last hour should have a matching Activity log row within 3 minutes. If not, the hook prints a `MISMATCH` line. Tell your person; the lead checks the Actions tab and runs `python3 tools/team/updates.py --fix` to copy the missing events into Notion.
+
+If Notion is not set up on this laptop (`team.py setup` not run), the hook shows GitHub only. To see both by hand, run `python3 tools/team/updates.py --all` (Windows: `python`); `--check` lists what Notion is missing.
 
 Before you start work, and every time the hook shows updates (also run `python3 tools/team/updates.py --all` after a `/clear` or when your person comes back from a break):
 
