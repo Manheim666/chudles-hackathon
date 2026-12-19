@@ -210,7 +210,7 @@ export type ChatSource = { n: number; document: string; title: string; section: 
 export type ChatAnswer = { answer: string; found: boolean; sources: ChatSource[]; model: string };
 
 export const CHAT_OFFLINE = "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın.";
-export const CHAT_TIMEOUT_MS = 60_000;
+export const CHAT_TIMEOUT_MS = 35_000;
 
 export async function askChatbot(question: string, signal?: AbortSignal): Promise<ChatAnswer> {
   const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);
