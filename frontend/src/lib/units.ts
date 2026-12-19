@@ -4,5 +4,3 @@ export const FACULTIES = [
   "Beynəlxalq münasibətlər və iqtisadiyyat", "Hüquq", "Sosial elmlər və psixologiya", "Şərqşünaslıq",
   "Kitabxanaçılıq-informasiya", "İlahiyyat",
 ];
-
-export const CENTRAL_OFFICE = "Ümumi şöbə";
