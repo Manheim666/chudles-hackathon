@@ -158,8 +158,8 @@ async def main():
     assert r["status"] == "routed" and r["dept"] == UMUMI, r
     print("ok  vision model fails on a scan -> Tesseract text is classified")
 
-    assert pipeline.ML_TIMEOUT_S == 90 and chat_router.CHAT_TIMEOUT_S == 150
-    print("ok  timeouts: ML classify 90 s, chat proxy 150 s")
+    assert pipeline.ML_TIMEOUT_S == 90 and chat_router.CHAT_TIMEOUT_S == 30
+    print("ok  timeouts: ML classify 90 s, chat proxy 30 s")
 
     await check_cancel(text)
 
