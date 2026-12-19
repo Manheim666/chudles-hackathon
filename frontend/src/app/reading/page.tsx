@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-/** Demo entry point: jumps to whichever document the AI is reading right now. */
 export default function ReadingPage() {
   const router = useRouter();
   const [none, setNone] = useState(false);

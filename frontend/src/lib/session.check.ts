@@ -1,6 +1,5 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
-// Self-check: node --experimental-strip-types src/lib/session.check.ts
 import assert from "node:assert";
 import { initials, login, parseSession } from "./session.ts";
 

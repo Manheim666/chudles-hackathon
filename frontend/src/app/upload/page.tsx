@@ -148,7 +148,6 @@ export default function UploadPage() {
   );
 }
 
-// Badge text and bar colour per pipeline step.
 const JOB_STEP: Record<string, [string, string]> = {
   queued: ["Növbədə", "var(--ink-3)"],
   ocr: ["Mətn tanınır (OCR)", "#0e7490"],

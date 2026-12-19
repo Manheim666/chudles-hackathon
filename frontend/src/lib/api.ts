@@ -149,14 +149,12 @@ export const STEPS = ["ocr", "extract", "classify", "derkenar"];
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
 const WEEKDAYS = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
 
-/** "18 dekabr 2026, cümə" — formatted by hand so server and browser render the same text. */
 export function fmtLongDate(d: Date): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${WEEKDAYS[d.getDay()]}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** dd.mm.yyyy. Date-only strings ("2026-12-20") are read as local dates. */
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);

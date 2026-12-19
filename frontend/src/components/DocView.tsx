@@ -6,7 +6,6 @@ import { Icon } from "./Icon";
 import { LiveReading } from "./LiveReading";
 import { DocSkeleton } from "./Skeleton";
 
-/** Where this document sits in the review queue; drives "send and open next". */
 export type QueueInfo = { position: number | null; total: number; next: Doc | null; prev: Doc | null; remaining: number };
 
 type Props = {
@@ -21,7 +20,6 @@ type Props = {
   onBack: () => void;
 };
 
-/** The letter on paper (left) and one short decision card (right). */
 export function DocView({ docId, refreshKey, liveStep, departments, queue, onSent, onChanged, onLater, onBack }: Props) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [err, setErr] = useState("");
@@ -82,10 +80,6 @@ function Head({ doc }: { doc: Doc }) {
   );
 }
 
-/**
- * The letter itself, always visible, with the AI's evidence phrases highlighted.
- * For scans, photos and PDFs a toggle shows the original next to the text the AI read from it.
- */
 function Letter({ doc }: { doc: Doc }) {
   const phrases = doc.decision?.evidence ?? [];
   const kind = fileKind(doc).kind;
@@ -140,7 +134,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
   const [err, setErr] = useState("");
   const reqId = useRef(0);
 
-  // New dərkənar from the model when department or executor changes, unless the clerk typed their own.
   const regenerate = (dId: number, xId: number | null) => {
     if (dirty) return;
     const id = ++reqId.current;
@@ -150,7 +143,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
       .catch((e) => {
         if (id !== reqId.current) return;
         setDerkState(e instanceof ApiError && e.status === 503 ? "unavailable" : "idle");
-        setDerk(""); // the old draft names the old department / executor
+        setDerk("");
       });
   };
 
@@ -186,7 +179,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
     }
   };
 
-  // Keyboard: 1 / 2 / 3 pick the first three options, Ctrl+Enter sends, Esc goes back to the list.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keys.current = (e: KeyboardEvent) => {

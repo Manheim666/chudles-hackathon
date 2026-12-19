@@ -6,8 +6,6 @@ import { api } from "@/lib/api";
 import { buildText, checkForm, COURSE, EMPTY, EXTS, MAX_MB, type Form } from "@/lib/student";
 import { FACULTIES as ALL_FACULTIES } from "@/lib/units";
 
-// Student-facing request form. Each request goes to POST /documents as text; the admin side
-// routes it with AI like any other incoming letter.
 
 const TYPES = ["Arayış", "Transkript", "Yataqxana", "Akademik məzuniyyət", "Təqaüd", "İmtahan və qiymət", "Təhsil haqqı", "Digər"];
 const FACULTIES = [...ALL_FACULTIES, "Digər"];
@@ -23,7 +21,6 @@ export default function SendPage() {
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   const addFiles = (list: FileList | null) => {
-    // Copy now: the input is cleared right after, which empties the live FileList.
     const picked = Array.from(list ?? []);
     setFiles((cur) => [...cur, ...picked].slice(0, 5));
   };
@@ -40,7 +37,6 @@ export default function SendPage() {
       fd.set("text", buildText(f, files));
       fd.set("source", "upload");
       const r = await api.upload(fd);
-      // shortcut: backend takes one file OR text per document, so attachments go as separate documents; link them once the API has a parent id.
       const fileErr: string[] = [];
       for (const file of files) {
         const ffd = new FormData();
