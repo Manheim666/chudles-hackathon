@@ -119,7 +119,7 @@ export default function LmsPrototype() {
         )}
         </div>
       </div>
-      {tab === "erizeler" && <ChatWidget />}
+      <ChatWidget />
     </div>
   );
 }

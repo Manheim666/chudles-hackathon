@@ -205,3 +205,29 @@ export function fmtTime(iso: string): string {
 export function currentDept(d: Doc): DeptRef | null {
   return d.assignment?.department ?? d.decision?.department ?? null;
 }
+
+export type ChatSource = { n: number; document: string; title: string; section: string; excerpt: string };
+export type ChatAnswer = { answer: string; found: boolean; sources: ChatSource[]; model: string };
+
+export const CHAT_OFFLINE = "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın.";
+export const CHAT_TIMEOUT_MS = 60_000;
+
+export async function askChatbot(question: string, signal?: AbortSignal): Promise<ChatAnswer> {
+  const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);
+  let r: Response;
+  try {
+    r = await fetch(API + "/chat", { ...json({ question }), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new Error(CHAT_OFFLINE);
+  }
+  if (!r.ok) {
+    let msg = CHAT_OFFLINE;
+    try {
+      const j = await r.json();
+      if (typeof j.detail === "string") msg = j.detail;
+    } catch {}
+    throw new Error(msg);
+  }
+  return r.json() as Promise<ChatAnswer>;
+}
