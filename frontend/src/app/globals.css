@@ -117,6 +117,7 @@ kbd { font-family: inherit; font-size: 11px; line-height: 1; padding: 3px 6px; b
 
 /* ---------- app shell: sidebar + main ---------- */
 .app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
+.app[hidden] { display: none; }
 .side {
   position: sticky; top: 8px; height: calc(100vh - 16px); margin: 8px 0 8px 8px; z-index: 20;
   border-radius: 20px;
