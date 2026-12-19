@@ -90,7 +90,8 @@ def answer(index, question, model):
 
 
 def source(n, chunk):
-    return {"n": n, "document": chunk["document"], "title": chunk["title"], "section": chunk["section"], "excerpt": chunk["text"][:600]}
+    return {"n": n, "document": chunk["document"], "title": chunk["title"], "section": chunk["section"],
+            "excerpt": chunk["text"][:600], "url": chunk.get("url", "")}
 
 
 def passage_answer(found):
