@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { api, currentDept, fmtTime, STEP_LABEL, STEPS, type Doc } from "@/lib/api";
+import { api, currentDept, fmtTime, STEPS, type Doc } from "@/lib/api";
 import { useLive } from "@/lib/live";
 
 type Job = { id: number; intake: string; name: string; step: string; doc?: Doc };
