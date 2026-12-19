@@ -115,3 +115,14 @@ test("student request form checks fields, then sends", async ({ page, request })
   const docs = await (await request.get(`${API}/documents`, { params: { q: topic } })).json();
   expect(docs).toHaveLength(1);
 });
+
+test("student attaches a file to a request and both reach the server", async ({ page }) => {
+  await fillComplaint(page, "istilik");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Fayl seçin" }).click();
+  await (await chooser).setFiles({ name: "arayis.txt", mimeType: "text/plain", buffer: Buffer.from("Tibbi arayış: tələbə xəstə olub.") });
+  await expect(page.locator(".st-files li")).toHaveCount(1);
+  await expect(page.locator(".st-paper")).toContainText("arayis.txt");
+  await page.getByRole("button", { name: "Göndər" }).click();
+  await expect(page.getByText("1 əlavə sənəd göndərildi.")).toBeVisible();
+});

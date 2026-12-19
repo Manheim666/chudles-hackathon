@@ -219,7 +219,7 @@ export default function InboxPage() {
   const visibleDepts = departments.filter((d) => d.is_active && (deptCounts[d.name] || d.name === deptFilter));
 
   return (
-    <div className="page">
+    <div className="page inbox">
       <header className="page-head">
         <div>
           <div className="eyebrow"><Today /></div>
@@ -366,9 +366,9 @@ export default function InboxPage() {
                     </th>
                   )}
                   <th scope="col"><button className={`th-sort ${sort === "received" ? "on" : ""}`} onClick={() => setSort("received")}>Sənəd{sort === "received" ? " ↓" : ""}</button></th>
-                  <th scope="col" style={{ width: 250 }}>Şöbə</th>
+                  <th scope="col" style={{ width: 230 }}>Şöbə</th>
                   <th scope="col" style={{ width: 124 }}><button className={`th-sort ${sort === "deadline" ? "on" : ""}`} onClick={() => setSort("deadline")}>Son tarix{sort === "deadline" ? " ↑" : ""}</button></th>
-                  {showStatus && <th scope="col" style={{ width: 170 }}>Vəziyyət</th>}
+                  {showStatus && <th scope="col" style={{ width: 160 }}>Vəziyyət</th>}
                   <th scope="col" className="row-actions"><span className="sr-only">Əməliyyat</span></th>
                 </tr>
               </thead>
