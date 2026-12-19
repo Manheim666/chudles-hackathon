@@ -285,7 +285,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
       {err && <div className="warn-box" style={{ color: "var(--danger)" }}>Göndərilmədi: {err}</div>}
       <div className="send-row">
         <button className="btn btn-primary btn-block" disabled={!dept || busy} onClick={send}>
-          {busy ? "Göndərilir…" : dept ? <>{dept.name} şöbəsinə göndər<Icon name="chevron" size={16} width={2.5} /></> : "Şöbə seçin"}
+          {busy ? "Göndərilir…" : dept ? <>Göndər: {dept.name}<Icon name="chevron" size={16} width={2.5} /></> : "Şöbə seçin"}
         </button>
         <button className="btn btn-ghost btn-block" onClick={onLater}>{hasNext ? "Keç — sonraya saxla" : "Sonraya saxla"}</button>
         {hasNext && <span className="next-note">Göndərəndən sonra növbəti sənəd açılacaq · <b>{queue!.remaining}</b> gözləyir</span>}
@@ -302,7 +302,7 @@ function Done({ doc, onReopen }: { doc: Doc; onReopen: () => void }) {
       <div className="done-head">
         <span className="done-icon"><Icon name="check" size={20} width={2.5} /></span>
         <div>
-          <div style={{ fontWeight: 700 }}>{a?.department.name ?? "—"} şöbəsinə göndərilib</div>
+          <div style={{ fontWeight: 700 }}>Göndərilib: {a?.department.name ?? "—"}</div>
           <div className="muted" style={{ fontSize: 13 }}>
             {a?.decided_by === "ai" ? "AI avtomatik göndərdi" : "Siz göndərdiniz"}
             {a?.executor ? ` · ${a.executor.name}` : ""}

@@ -137,7 +137,7 @@ export default function InboxPage() {
     try {
       await api.approve(d.id, { department_id: dep.id, executor_id: executor?.id ?? null, derkenar_text: d.decision?.derkenar_draft ?? "" });
       notify({
-        kind: "ok", title: `${dep.name} şöbəsinə göndərildi`, text: d.title, ttl: 7000,
+        kind: "ok", title: `Göndərildi: ${dep.name}`, text: d.title, ttl: 7000,
         action: { label: "Geri qaytar", run: () => { api.reopen(d.id).then(load).catch(() => {}); } },
       });
       setTimeout(load, 350);
@@ -366,8 +366,8 @@ export default function InboxPage() {
                     </th>
                   )}
                   <th scope="col"><button className={`th-sort ${sort === "received" ? "on" : ""}`} onClick={() => setSort("received")}>Sənəd{sort === "received" ? " ↓" : ""}</button></th>
-                  <th scope="col" style={{ width: 170 }}>Şöbə</th>
-                  <th scope="col" style={{ width: 112 }}><button className={`th-sort ${sort === "deadline" ? "on" : ""}`} onClick={() => setSort("deadline")}>Son tarix{sort === "deadline" ? " ↑" : ""}</button></th>
+                  <th scope="col" style={{ width: 210 }}>Şöbə</th>
+                  <th scope="col" style={{ width: 124 }}><button className={`th-sort ${sort === "deadline" ? "on" : ""}`} onClick={() => setSort("deadline")}>Son tarix{sort === "deadline" ? " ↑" : ""}</button></th>
                   {showStatus && <th scope="col" style={{ width: 170 }}>Vəziyyət</th>}
                   <th scope="col" className="row-actions"><span className="sr-only">Əməliyyat</span></th>
                 </tr>
@@ -457,7 +457,7 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
       <td className="row-actions" onClick={(e) => e.stopPropagation()}>
         {d.status === "processing" && <RunControls id={d.id} title={d.title} compact onCancelled={onChanged} onDiscarded={onChanged} />}
         {approvable(d) && (
-          <button className="quick" onClick={onQuick} title={`Təsdiqlə: ${dec!.department!.name} şöbəsinə göndər`} aria-label={`Təsdiqlə: ${dec!.department!.name} şöbəsinə göndər`}>
+          <button className="quick" onClick={onQuick} title={`Təsdiqlə və göndər: ${dec!.department!.name}`} aria-label={`Təsdiqlə və göndər: ${dec!.department!.name}`}>
             <Icon name="check" size={15} width={2.5} />
           </button>
         )}
