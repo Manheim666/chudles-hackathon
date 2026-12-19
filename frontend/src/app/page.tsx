@@ -35,6 +35,7 @@ export default function InboxPage() {
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [picked, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [mailBusy, setMailBusy] = useState(false);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const params = useMemo(() => {
@@ -122,6 +123,21 @@ export default function InboxPage() {
     }
   };
 
+  // New documents arrive through the live feed, so the list refreshes itself; this only reports the result.
+  const checkMail = async () => {
+    setMailBusy(true);
+    try {
+      const r = await api.fetchEmail();
+      notify(r.messages === 0
+        ? { kind: "info", title: "Yeni məktub yoxdur" }
+        : { kind: "ok", title: `${r.messages} məktubdan ${r.documents} sənəd əlavə olundu`, text: r.skipped ? `${r.skipped} məktubda sənəd tapılmadı` : undefined });
+    } catch (e) {
+      notify({ kind: "warn", title: "Poçt yoxlanmadı", text: (e as Error).message });
+    } finally {
+      setMailBusy(false);
+    }
+  };
+
   const bulkApprove = async () => {
     const ids = [...selected];
     if (!ids.length) return;
@@ -185,7 +201,12 @@ export default function InboxPage() {
           <div className="eyebrow"><Today /></div>
           <h1 className="h1">Gələn sənədlər</h1>
         </div>
-        <Link href="/upload" className="btn btn-primary"><Icon name="upload" size={16} />Yeni sənəd</Link>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="btn" onClick={checkMail} disabled={mailBusy} aria-busy={mailBusy}>
+            {mailBusy ? <span className="spinner" /> : <Icon name="mail" size={16} />}{mailBusy ? "Yoxlanılır…" : "Poçtu yoxla"}
+          </button>
+          <Link href="/upload" className="btn btn-primary"><Icon name="upload" size={16} />Yeni sənəd</Link>
+        </div>
       </header>
       <Kpis stats={stats} />
 

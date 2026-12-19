@@ -122,6 +122,7 @@ export const api = {
   bulkApprove: (ids: number[]) => req<{ approved: number[] }>("/documents/bulk-approve", json({ ids })),
   reopen: (id: number) => req<Doc>(`/documents/${id}/reopen`, json({})),
   reprocess: (id: number) => req<{ ok: boolean }>(`/documents/${id}/reprocess`, json({})),
+  fetchEmail: () => req<{ messages: number; documents: number; skipped: number }>("/documents/fetch-email", json({})),
   derkenar: (id: number, department_id: number, executor_id: number | null) =>
     req<{ derkenar_text: string }>(`/documents/${id}/derkenar`, json({ department_id, executor_id })),
   departments: () => req<Department[]>("/departments"),

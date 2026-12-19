@@ -1,3 +1,5 @@
+import asyncio
+import imaplib
 import uuid
 from pathlib import Path
 
@@ -9,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..ai import pipeline, prompts
 from ..ai.ollama_client import AIUnavailable, chat
+from .. import mail
 from ..config import settings
 from ..db import get_db
 from ..models import Assignment, Correction, Department, Document, Executor
@@ -37,29 +40,64 @@ async def upload(
 ):
     if not file and not (text and text.strip()):
         raise HTTPException(400, "Fayl və ya mətn göndərin")
-    doc = Document(intake_number=next_intake_number(db), source=source if source in SOURCES else "upload",
-                   status="processing", processing_step="queued")
-    if file:
-        ext = Path(file.filename or "").suffix.lower()
-        if ext not in ALLOWED:
-            raise HTTPException(400, f"Dəstəklənməyən fayl növü: {ext or 'naməlum'}")
+    if file and Path(file.filename or "").suffix.lower() not in ALLOWED:
+        raise HTTPException(400, f"Dəstəklənməyən fayl növü: {Path(file.filename or '').suffix.lower() or 'naməlum'}")
+    doc = await _intake(db, source=source if source in SOURCES else "upload",
+                        filename=file.filename if file else None, data=await file.read() if file else None,
+                        text=text)
+    return {"id": doc.id, "intake_number": doc.intake_number}
+
+
+async def _intake(db: Session, *, source: str, filename: str | None = None, data: bytes | None = None,
+                  text: str | None = None, title: str | None = None, note: str | None = None) -> Document:
+    """Store one incoming document, announce it and queue it for the AI. Shared by upload and e-mail."""
+    doc = Document(intake_number=next_intake_number(db), source=source, status="processing", processing_step="queued")
+    if data is not None:
+        ext = Path(filename or "").suffix.lower()
         dest = settings.upload_dir / f"{uuid.uuid4().hex}{ext}"
-        dest.write_bytes(await file.read())
+        dest.write_bytes(data)
         doc.file_path = str(dest)
-        doc.original_filename = file.filename
-        doc.title = Path(file.filename or "sənəd").stem
+        doc.original_filename = filename
+        doc.title = title or Path(filename or "sənəd").stem
     else:
         doc.text = text.strip()
-        first = doc.text.splitlines()[0]
+        first = title or doc.text.splitlines()[0]
         doc.title = first if len(first) <= 70 else first[:70].rsplit(" ", 1)[0] + "…"
     db.add(doc)
     db.flush()
     add_event(db, doc.id, "Sistem", f"Sənəd qəbul edildi ({doc.source})")
+    if note:
+        add_event(db, doc.id, "Sistem", note.replace("\n", " · "))
     db.commit()
     db.refresh(doc)
     await hub.broadcast({"type": "document_received", "document": serialize_document(doc, db)})
     pipeline.enqueue(doc.id)
-    return {"id": doc.id, "intake_number": doc.intake_number}
+    return doc
+
+
+@router.post("/fetch-email")
+async def fetch_email(db: Session = Depends(get_db)):
+    """Turn every unread message in the mailbox into documents, then mark those messages read."""
+    if not mail.configured():
+        raise HTTPException(400, "E-poçt qoşulmayıb: backend/.env faylında IMAP ayarlarını doldurun")
+    try:
+        messages = await asyncio.to_thread(mail.fetch_unseen)
+    except (imaplib.IMAP4.error, OSError) as e:
+        raise HTTPException(502, f"Poçt qutusuna qoşulmaq alınmadı: {e}")
+    ids, skipped = [], 0
+    for _, raw in messages:
+        subject, header, parts = mail.split_message(raw, ALLOWED - {".eml"})
+        skipped += not parts
+        for p in parts:
+            doc = await _intake(db, source="email", filename=p.filename, data=p.data, text=p.text,
+                                title=(subject or None) if p.text else None, note=header)
+            ids.append(doc.id)
+    try:
+        await asyncio.to_thread(mail.mark_seen, [uid for uid, _ in messages])
+    except (imaplib.IMAP4.error, OSError) as e:
+        # shortcut: documents are already created, so these messages will be fetched again next time; add Message-ID dedup if this happens in practice
+        raise HTTPException(502, f"Sənədlər əlavə olundu, amma məktublar oxunmuş işarələnmədi: {e}")
+    return {"messages": len(messages), "documents": len(ids), "skipped": skipped}
 
 
 @router.get("")
