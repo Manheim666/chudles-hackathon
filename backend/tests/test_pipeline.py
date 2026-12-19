@@ -7,14 +7,20 @@ step-2 department suggested, unknown label -> review queue, model down -> review
 import asyncio
 import dataclasses
 import os
+import io
 import tempfile
+from pathlib import Path
 
 from tests import fake_ml
 
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test.db").replace("\\", "/")
 os.environ["ML_URL"] = f"http://127.0.0.1:{fake_ml.start()}"
 
-from app.ai import pipeline  # noqa: E402
+from pypdf import PdfWriter  # noqa: E402
+from pypdf.generic import DictionaryObject, NameObject, NumberObject, StreamObject  # noqa: E402
+
+from app.ai import intake, pipeline  # noqa: E402
+from app.routers import chat as chat_router  # noqa: E402
 from app.ai.ollama_client import AIUnavailable  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.models import AuditEvent, Document  # noqa: E402
@@ -23,9 +29,9 @@ from app.seed import seed  # noqa: E402
 UMUMI, MALIYYE = "Ümumi şöbə", "Maliyyə departamenti"
 
 
-def make_stub(main_dept: str = MALIYYE, fail: bool = False):
+def make_stub(main_dept: str = MALIYYE, fail: bool = False, fail_on_images: bool = False):
     async def chat_json(messages, schema, **kw):
-        if fail:
+        if fail or (fail_on_images and messages[-1].get("images")):
             raise AIUnavailable("stub: down")
         return {"doc_type": "Şikayət", "subject": "Dam sızması", "sender": "Test", "outgoing_number": None,
                 "doc_date": "2026-12-17", "deadline": "2026-12-25", "summary": "Damdan su sızır.",
@@ -37,9 +43,31 @@ def make_stub(main_dept: str = MALIYYE, fail: bool = False):
     return chat_json, chat
 
 
-def new_doc(text: str) -> int:
+SCAN_JPEG = (Path(__file__).parent.parent / "app" / "seed_assets" / "skan_yataqxana.jpg").read_bytes()
+
+
+def scanned_pdf(folder: Path) -> Path:
+    writer = PdfWriter()
+    page = writer.add_blank_page(200, 200)
+    image = StreamObject()
+    image._data = SCAN_JPEG
+    image.update({NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Image"),
+                  NameObject("/Width"): NumberObject(10), NameObject("/Height"): NumberObject(10),
+                  NameObject("/ColorSpace"): NameObject("/DeviceRGB"), NameObject("/BitsPerComponent"): NumberObject(8),
+                  NameObject("/Filter"): NameObject("/DCTDecode")})
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): writer._add_object(image)})})
+    buf = io.BytesIO()
+    writer.write(buf)
+    path = folder / f"{os.urandom(4).hex()}.pdf"
+    path.write_bytes(buf.getvalue())
+    return path
+
+
+def new_doc(text: str, file_path: Path | None = None) -> int:
     db = SessionLocal()
-    d = Document(intake_number=f"T-{os.urandom(3).hex()}", text=text, status="processing")
+    d = Document(intake_number=f"T-{os.urandom(3).hex()}", text=text, status="processing",
+                 file_path=str(file_path) if file_path else None)
     db.add(d)
     db.commit()
     i = d.id
@@ -104,6 +132,66 @@ async def main():
     r = await run(new_doc(text), *make_stub(fail=True))
     assert r["status"] == "pending_review" and r["confidence"] is None and "stub" in r["error"], r
     print("ok  model down -> review queue with error, no crash")
+
+    folder = Path(tempfile.mkdtemp())
+    pdf = scanned_pdf(folder)
+    got = intake.read_file(pdf)
+    assert got.text == "" and len(got.images_b64) == 1 and got.image_paths[0].read_bytes() == SCAN_JPEG, got.note
+    assert got.image_paths[0].name == f"{pdf.stem}_p1.jpg", got.image_paths
+    print("ok  scanned PDF without pdf2image: embedded JPEG page image goes to the model")
+
+    real_ocr = intake.tesseract_ocr
+    intake.tesseract_ocr = lambda paths: None
+    try:
+        r = await run(new_doc("", scanned_pdf(folder)), *make_stub(fail_on_images=True))
+    finally:
+        intake.tesseract_ocr = real_ocr
+    assert r["status"] == "pending_review" and "şəkli oxuya bilmədi" in r["error"], r
+    assert "mətn çıxarmaq" not in r["error"], r
+    print("ok  vision model fails on a scan, no Tesseract -> error says the image could not be read")
+
+    intake.tesseract_ocr = lambda paths: "Hörmətli rektor, yataqxanada istilik yoxdur, təmir xahiş edirik."
+    try:
+        r = await run(new_doc("", scanned_pdf(folder)), *make_stub(fail_on_images=True))
+    finally:
+        intake.tesseract_ocr = real_ocr
+    assert r["status"] == "routed" and r["dept"] == UMUMI, r
+    print("ok  vision model fails on a scan -> Tesseract text is classified")
+
+    assert pipeline.ML_TIMEOUT_S == 90 and chat_router.CHAT_TIMEOUT_S == 150
+    print("ok  timeouts: ML classify 90 s, chat proxy 150 s")
+
+    await check_cancel(text)
+
+
+async def check_cancel(text: str):
+    started = asyncio.Event()
+
+    async def slow_chat_json(messages, schema, **kw):
+        started.set()
+        await asyncio.sleep(60)
+
+    pipeline.chat_json = slow_chat_json
+    worker = asyncio.create_task(pipeline.worker())
+    running, waiting = new_doc(text), new_doc(text)
+    pipeline.enqueue(running)
+    pipeline.enqueue(waiting)
+    await asyncio.wait_for(started.wait(), 5)
+    assert await pipeline.cancel(waiting) is True
+    assert await pipeline.cancel(running) is True
+    assert await pipeline.cancel(running) is False
+    assert not worker.done(), "cancelling a document must not stop the worker"
+
+    pipeline.chat_json, pipeline.chat = make_stub()
+    after = new_doc(text)
+    pipeline.enqueue(after)
+    await asyncio.wait_for(pipeline._queue.join(), 10)
+    db = SessionLocal()
+    assert db.get(Document, after).status == "routed"
+    assert db.get(Document, waiting).processing_step is None, "a cancelled queued document is skipped"
+    db.close()
+    worker.cancel()
+    print("ok  cancel: running and queued documents stop, the worker keeps going")
 
 
 if __name__ == "__main__":
