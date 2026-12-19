@@ -19,6 +19,8 @@ CHAT_MODEL = os.getenv("CHAT_MODEL", "gemma4:e4b")
 CHAT_DOCS = [Path(p) for p in os.getenv("CHAT_DOCS", "").split(os.pathsep) if p]
 CHAT_CACHE = Path(os.getenv("CHAT_INDEX_CACHE", CHAT_DOCS[0].parent / "index_cache.json")) if CHAT_DOCS else None
 CHAT_DOWN = "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın."
+CHAT_WARMING = "Çatbot sənədləri hazırlayır. Bir neçə dəqiqə sonra yenidən yoxlayın."
+INDEX_WAIT_S = 5
 
 app = FastAPI(title="Chudles ML service")
 bundle = joblib.load(BUNDLE_PATH)
@@ -60,9 +62,15 @@ if CHAT_DOCS:
 def chat(request: ChatRequest):
     if not CHAT_DOCS:
         raise HTTPException(503, CHAT_DOWN)
+    if not index_lock.acquire(timeout=INDEX_WAIT_S):
+        raise HTTPException(503, CHAT_WARMING)
     try:
-        with index_lock:
-            index = chat_index()
+        index = chat_index()
+    except OSError:
+        raise HTTPException(503, CHAT_DOWN)
+    finally:
+        index_lock.release()
+    try:
         result = chat_answer(index, request.question.strip(), CHAT_MODEL)
     except OSError:
         raise HTTPException(503, CHAT_DOWN)

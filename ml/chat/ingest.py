@@ -1,4 +1,4 @@
-import re, subprocess, unicodedata, zipfile
+import re, subprocess, tempfile, unicodedata, zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -137,6 +137,10 @@ def pdf_chunks(path):
 
 
 def chunk_folder(folder):
+    if Path(folder).suffix == ".zip":
+        with tempfile.TemporaryDirectory() as target:
+            zipfile.ZipFile(folder).extractall(target)
+            return chunk_folder(target)
     chunks = []
     for path in sorted(Path(folder).rglob("*")):
         topics = readme_topics(path.parent)

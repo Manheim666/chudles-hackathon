@@ -2,7 +2,7 @@ import sys, tempfile, unittest, zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "chat"))
-from ingest import MAX_WORDS, docx_chunks, is_question, windows
+from ingest import MAX_WORDS, chunk_folder, docx_chunks, is_question, windows
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 
@@ -36,6 +36,17 @@ class IngestTest(unittest.TestCase):
                          ["5. Ödəniş — Yataqxana haqqı nə qədərdir?", "5. Ödəniş — Nə vaxt ödənilir?"])
         self.assertIn("Aylıq 75 manat.", chunks[0]["text"])
         self.assertEqual(chunks[0]["title"], "Yataqxana")
+
+    def test_zip_of_the_dataset_is_read_like_its_folder(self):
+        body = paragraph("Yataqxana") + paragraph("Yataqxana haqqı nə qədərdir?") + paragraph("Aylıq 75 manat.")
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "yataqxana.docx"
+            with zipfile.ZipFile(docx, "w") as d:
+                d.writestr("word/document.xml", f"<w:document {W}><w:body>{body}</w:body></w:document>")
+            archive = Path(folder) / "data.zip"
+            with zipfile.ZipFile(archive, "w") as z:
+                z.write(docx, "data/yataqxana.docx")
+            self.assertEqual(chunk_folder(archive), chunk_folder(folder))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ import json, re, statistics, sys, time, unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rag import NOT_FOUND, answer, build_index, retrieve
+from rag import NOT_FOUND, TOP_K, answer, build_index, retrieve
 
 
 def fold(text):
@@ -28,7 +28,7 @@ def main():
     index = build_index(folders, folders[0].parent / "index_cache.json")
     inside = [q for q in questions if q["kind"] != "out_of_scope"]
     hits = sum(any(c["document"] in q["documents"] for c in retrieve(index, q["question"])) for q in inside)
-    report = [f"{len(index)} chunks; retrieval: a right document is in the top 5 for {hits}/{len(inside)} {split} questions", "",
+    report = [f"{len(index)} chunks; retrieval: a right document is in the top {TOP_K} for {hits}/{len(inside)} {split} questions", "",
               "| Model | Right answers | Cites a right document | Refuses out of scope | Median seconds |", "|---|---|---|---|---|"]
     details = {}
     for model in models:
