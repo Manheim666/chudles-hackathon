@@ -13,6 +13,15 @@ DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
 
+def _jwt_secret() -> str:
+    if os.getenv("JWT_SECRET"):
+        return os.environ["JWT_SECRET"]
+    path = DATA_DIR / "jwt_secret"
+    if not path.exists():
+        path.write_text(secrets.token_hex(32))
+    return path.read_text().strip()
+
+
 def _list(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
@@ -22,11 +31,9 @@ class Settings:
     database_url: str = os.getenv("DATABASE_URL", f"sqlite:///{(DATA_DIR / 'app.db').as_posix()}")
     ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
     model_name: str = os.getenv("MODEL_NAME", "gemma4:e4b")
-    votes_k: int = int(os.getenv("VOTES_K", "5"))
-    default_threshold: int = int(os.getenv("AUTO_ROUTE_THRESHOLD", "85"))
     ollama_timeout: float = float(os.getenv("OLLAMA_TIMEOUT", "240"))
     main_temperature: float = float(os.getenv("MAIN_TEMPERATURE", "0.1"))
-    vote_temperature: float = float(os.getenv("VOTE_TEMPERATURE", "0.7"))
+    ml_url: str = os.getenv("ML_URL", "http://localhost:8001").rstrip("/")
     upload_dir: Path = DATA_DIR / "uploads"
     imap_host: str = os.getenv("IMAP_HOST", "")
     imap_port: int = int(os.getenv("IMAP_PORT", "993"))
@@ -34,7 +41,7 @@ class Settings:
     imap_password: str = os.getenv("IMAP_PASSWORD", "")
     imap_folder: str = os.getenv("IMAP_FOLDER", "INBOX")
     imap_limit: int = int(os.getenv("IMAP_LIMIT", "20"))
-    jwt_secret: str = os.getenv("JWT_SECRET") or secrets.token_hex(32)
+    jwt_secret: str = field(default_factory=_jwt_secret)
     jwt_ttl_minutes: int = int(os.getenv("JWT_TTL_MINUTES", "480"))
     cors_origins: list[str] = field(default_factory=lambda: _list(os.getenv("CORS_ORIGINS", "http://localhost:3000")))
 

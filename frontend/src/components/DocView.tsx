@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, fmtClock, fmtDate, type Department, type Doc } from "@/lib/api";
-import { deptIcon, fileKind, ink, tint } from "@/lib/ui";
+import { confidenceText, deptIcon, fileKind, ink, tint } from "@/lib/ui";
 import { Icon } from "./Icon";
 import { useShell } from "./Shell";
 import { LiveReading } from "./LiveReading";
@@ -157,8 +157,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
       });
   };
 
-  const total = dec?.votes.length ?? 0;
-  const top = dec?.scores[0];
   const optionNames = (dec?.scores ?? []).slice(0, 3).map((s) => s.department);
   if (dept && !optionNames.includes(dept.name)) optionNames.push(dept.name);
   const others = departments.filter((d) => d.is_active && !optionNames.includes(d.name));
@@ -221,8 +219,8 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
           {!doc.is_sample && <> <button className="link-btn" disabled={busy} onClick={reprocess}>Yenidən cəhd et</button></>}
         </div>
       ) : (
-        <p className={`decide-hint ${top && top.share < 1 ? "warn" : ""}`}>
-          {top && top.share < 1 ? "AI tam əmin deyil — yoxlayın." : "AI bu şöbəni təklif edir."}
+        <p className={`decide-hint ${doc.status === "pending_review" ? "warn" : ""}`}>
+          {doc.status === "pending_review" ? "AI tam əmin deyil — yoxlayın." : "AI bu şöbəni təklif edir."}
         </p>
       )}
 
@@ -232,7 +230,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
             const d = byName[name];
             if (!d) return null;
             const s = dec?.scores.find((x) => x.department === name);
-            const n = s ? Math.round(s.share * total) : 0;
             const on = d.id === deptId;
             return (
               <button key={name} className={`option ${on ? "on" : ""}`} onClick={() => pickDept(d)} aria-pressed={on}>
@@ -242,7 +239,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
                   {name}
                 </span>
                 {s && (
-                  <span className="conf" title={`${total} yoxlamadan ${n}-i`} style={{ marginTop: 0 }}>{Math.round(s.share * 100)}%</span>
+                  <span className="conf" style={{ marginTop: 0 }}>{Math.round(s.share * 100)}%</span>
                 )}
                 <kbd className="opt-key">{idx + 1}</kbd>
                 {s && <span className="opt-bar" style={{ width: `${Math.round(s.share * 100)}%`, background: d.color }} aria-hidden />}
@@ -331,7 +328,7 @@ function History({ doc }: { doc: Doc }) {
       </ol>
       {doc.decision && (
         <p className="muted" style={{ margin: "12px 0 0", fontSize: 12 }}>
-          Model: {doc.decision.model_name}{doc.decision.latency_ms ? ` · ${(doc.decision.latency_ms / 1000).toFixed(1)} s` : ""}
+          Model: {doc.decision.model_name} · {confidenceText(doc.decision.confidence, doc.decision.source)}{doc.decision.latency_ms ? ` · ${(doc.decision.latency_ms / 1000).toFixed(1)} s` : ""}
         </p>
       )}
     </details>

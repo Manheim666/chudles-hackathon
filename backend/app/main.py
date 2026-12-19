@@ -10,7 +10,7 @@ from .ai import pipeline
 from .config import settings
 from .db import SessionLocal
 from .models import Document
-from .routers import admin, auth, documents
+from .routers import admin, auth, chat, documents
 from .seed import seed
 from .ws import hub
 
@@ -23,6 +23,7 @@ async def lifespan(app: FastAPI):
     # Documents left mid-processing by a restart go back in the queue.
     db = SessionLocal()
     try:
+        auth.seed_users(db)
         for doc_id in db.scalars(select(Document.id).where(Document.status == "processing")):
             pipeline.enqueue(doc_id)
     finally:
@@ -42,6 +43,7 @@ app.add_middleware(
 app.include_router(documents.router)
 app.include_router(admin.router)
 app.include_router(auth.router)
+app.include_router(chat.router)
 
 
 @app.websocket("/ws")

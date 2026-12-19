@@ -3,22 +3,22 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ..ai import prompts
 from ..ai.ollama_client import AIUnavailable, chat_json, health
 from ..config import settings
 from ..db import get_db
-from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor
-from ..services import active_departments, get_threshold, serialize_document, set_threshold
+from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor, User
+from ..services import active_departments, serialize_document
 
 router = APIRouter(tags=["admin"])
 
 
 def _dept_out(d: Department, month_count: int = 0) -> dict:
     return {
-        "id": d.id, "name": d.name, "description": d.description, "keywords": d.keywords, "head": d.head,
+        "id": d.id, "code": d.code, "name": d.name, "description": d.description, "keywords": d.keywords, "head": d.head,
         "color": d.color, "is_active": d.is_active, "month_count": month_count,
         "executors": [{"id": e.id, "name": e.name, "title": e.title} for e in d.executors],
     }
@@ -57,7 +57,15 @@ def create_department(body: DepartmentIn, db: Session = Depends(get_db)):
     return _dept_out(d)
 
 
+class ExecutorIn(BaseModel):
+    id: int | None = None
+    name: str = Field(min_length=2, max_length=120)
+    title: str = Field(default="", max_length=120)
+
+
 class DepartmentPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    executors: list[ExecutorIn] | None = None
     description: str | None = None
     keywords: str | None = None
     head: str | None = None
@@ -70,27 +78,36 @@ def update_department(dept_id: int, body: DepartmentPatch, db: Session = Depends
     d = db.get(Department, dept_id)
     if not d:
         raise HTTPException(404, "Şöbə tapılmadı")
-    for k, v in body.model_dump(exclude_none=True).items():
+    if body.name and body.name != d.name and db.scalar(select(Department.id).where(Department.name == body.name)):
+        raise HTTPException(400, "Bu adda şöbə artıq var")
+    if body.name and body.name != d.name:
+        db.execute(update(User).where(User.unit == d.name).values(unit=body.name))
+    for k, v in body.model_dump(exclude_none=True, exclude={"executors"}).items():
         setattr(d, k, v)
+    if body.executors is not None:
+        _replace_executors(d, body.executors, db)
     db.commit()
     return _dept_out(d)
 
 
-class SettingsIn(BaseModel):
-    auto_route_threshold: int = Field(ge=50, le=100)
+def _replace_executors(d: Department, wanted: list[ExecutorIn], db: Session) -> None:
+    current = {e.id: e for e in d.executors}
+    kept = {e.id for e in wanted if e.id in current}
+    for gone in (e for i, e in current.items() if i not in kept):
+        if db.scalar(select(Assignment.id).where(Assignment.executor_id == gone.id).limit(1)):
+            raise HTTPException(400, f"{gone.name} artıq sənədlərə təyin olunub, silmək olmaz")
+        d.executors.remove(gone)
+        db.delete(gone)
+    for e in wanted:
+        if e.id in current:
+            current[e.id].name, current[e.id].title = e.name.strip(), e.title.strip()
+        else:
+            d.executors.append(Executor(name=e.name.strip(), title=e.title.strip()))
 
 
 @router.get("/settings")
-def get_settings(db: Session = Depends(get_db)):
-    return {"auto_route_threshold": get_threshold(db), "model_name": settings.model_name,
-            "votes_k": settings.votes_k}
-
-
-@router.put("/settings")
-def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
-    set_threshold(db, body.auto_route_threshold)
-    db.commit()
-    return get_settings(db)
+def get_settings():
+    return {"model_name": settings.model_name}
 
 
 @router.get("/health")

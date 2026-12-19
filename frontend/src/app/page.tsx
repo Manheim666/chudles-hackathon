@@ -10,7 +10,7 @@ import { Today } from "@/components/Today";
 import { api, currentDept, STEP_LABEL, type Department, type Doc, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { byDeadlineThenConfidence } from "@/lib/queue";
-import { countdown, deptIcon, fileKind, ink, tint } from "@/lib/ui";
+import { confidenceText, countdown, deptIcon, fileKind, ink, tint } from "@/lib/ui";
 
 type Tab = "all" | "review" | "done";
 type SortKey = "received" | "deadline";
@@ -314,8 +314,6 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
 }) {
   const dept = currentDept(d);
   const dec = d.decision;
-  const k = dec?.votes.length ?? 0;
-  const n = dept && dec ? dec.votes.filter((v) => v === dept.name).length : 0;
   const cd = d.deadline ? countdown(d.deadline) : null;
   const cls = [kbd && "kbd", leaving && "leaving", fresh && "fresh", selected && "selected"].filter(Boolean).join(" ");
 
@@ -350,12 +348,11 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
               <span className="dept-icon" style={{ background: tint(dept.color), color: ink(dept.color) }}><Icon name={deptIcon(dept.name)} size={15} /></span>
               {dept.name}
             </span>
-            {k > 0 && <span className="conf" title={`${k} yoxlamadan ${n}-i`} style={{ marginLeft: 34 }}>{Math.round((n / k) * 100)}% əminlik</span>}
+            {dec && dec.confidence > 0 && <span className="conf" style={{ marginLeft: 34 }}>{confidenceText(dec.confidence, dec.source)}</span>}
             {dec && dec.evidence.length > 0 && (
               <span className="tip-body" role="tooltip">
                 <b>Niyə {dec.department?.name ?? dept.name}?</b>
                 {dec.evidence.map((e) => <q key={e}>{e}</q>)}
-                {k > 0 && <div style={{ marginTop: 6, opacity: 0.7 }}>{k} yoxlamadan {dec.votes.filter((v) => v === dec.department?.name).length}-i bu şöbəni seçdi</div>}
               </span>
             )}
           </span>
@@ -419,7 +416,7 @@ function Kpis({ stats }: { stats: Stats | null }) {
       <div className="kpi kpi-ok">
         <span className="kpi-label">Avtomatik yönləndirilib</span>
         <span className="kpi-value">{v(stats?.auto_routed_today)}</span>
-        <span className="kpi-sub">etibarlılıq həddindən yuxarı</span>
+        <span className="kpi-sub">yoxlamasız göndərilib</span>
       </div>
       <div className="kpi kpi-warn">
         <span className="kpi-label">Sizi gözləyir</span>

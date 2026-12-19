@@ -14,12 +14,18 @@ os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_tmp, "test.db").replac
 os.environ["OLLAMA_URL"] = "http://127.0.0.1:9"
 os.environ["IMAP_HOST"] = ""
 
+from tests import fake_ml  # noqa: E402
+
+os.environ["ML_URL"] = f"http://127.0.0.1:{fake_ml.start()}"
+
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Document  # noqa: E402
+from app.models import Document, User  # noqa: E402
+from app.routers import chat  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 from app.routers.documents import MAX_UPLOAD_MB  # noqa: E402
 
 object.__setattr__(settings, "upload_dir", Path(_tmp) / "uploads")
@@ -214,11 +220,17 @@ def test_departments_and_settings(c: TestClient):
     assert patched["is_active"] is False and patched["color"] == "#000000" and patched["name"] == "Test şöbəsi"
     assert c.patch("/departments/999999", json={"head": "x"}).status_code == 404
 
-    assert c.put("/settings", json={"auto_route_threshold": 49}).status_code == 422
-    assert c.put("/settings", json={"auto_route_threshold": 101}).status_code == 422
-    assert c.put("/settings", json={"auto_route_threshold": 90}).json()["auto_route_threshold"] == 90
-    assert c.get("/settings").json()["auto_route_threshold"] == 90
-    print("ok  departments + settings: create, duplicate, patch, threshold range 50-100")
+    with SessionLocal() as db:
+        db.add(User(username="testclerk", name="Test", role="clerk", unit="Test şöbəsi", password_hash="x"))
+        db.commit()
+    c.patch(f"/departments/{created['id']}", json={"name": "Test şöbəsi 2"})
+    with SessionLocal() as db:
+        assert db.scalar(select(User.unit).where(User.username == "testclerk")) == "Test şöbəsi 2", "rename keeps clerks in their unit"
+
+    assert c.patch(f"/departments/{created['id']}", json={"code": "HACK"}).json()["code"] is None
+    assert c.put("/settings", json={"auto_route_threshold": 90}).status_code == 405
+    assert set(c.get("/settings").json()) == {"model_name"}
+    print("ok  departments + settings: create, duplicate, patch, code read-only, threshold gone")
 
 
 def test_stats_and_log(c: TestClient):
@@ -298,10 +310,11 @@ def test_no_decisions_while_processing(c: TestClient):
     dept = next(iter(department_ids(c).values()))
     assert c.post(f"/documents/{doc_id}/approve", json={"department_id": dept["id"]}).status_code == 409
     assert c.post(f"/documents/{doc_id}/reprocess").status_code == 409
+    assert c.post(f"/documents/{doc_id}/reopen", json={}).status_code == 409
     with SessionLocal() as db:
         db.get(Document, doc_id).status = "pending_review"
         db.commit()
-    print("ok  approve and reprocess are refused while the AI is still working")
+    print("ok  approve, reprocess and reopen are refused while the AI is still working")
 
 
 def test_department_filter_applies_before_limit(c: TestClient):
@@ -328,6 +341,36 @@ def test_bulk_approve_broadcast_has_assignment(c: TestClient):
             raise AssertionError("no document_updated for the bulk-approved document")
     c.post(f"/documents/{doc_id}/reopen", json={})
     print("ok  bulk approve: live update carries the new assignment")
+
+
+def test_chat(c: TestClient):
+    chat.QUESTIONS_PER_MINUTE = 1000
+    question = {"question": "Mühazirə dərsi neçə bal ilə qiymətləndirilir?"}
+    r = c.post("/chat", json=question)
+    assert r.status_code == 200 and r.json() == fake_ml.reply["chat"], r.text
+    assert c.post("/chat", json=question, headers={"Origin": "http://localhost:3000"}).headers["access-control-allow-origin"] == "http://localhost:3000"
+
+    not_found = {"answer": "Bu sual üzrə rəsmi sənədlərdə məlumat tapmadım.", "found": False, "sources": [], "model": "fake"}
+    fake_ml.reply["chat"], answer = not_found, fake_ml.reply["chat"]
+    assert c.post("/chat", json=question).json() == not_found
+    fake_ml.reply["chat"] = answer
+
+    for bad in [{"question": ""}, {"question": "   "}, {"question": "a" * 1001}, {}]:
+        assert c.post("/chat", json=bad).status_code == 422, bad
+    assert c.post("/chat", json={"question": "a" * 1000}).status_code == 200
+
+    fake_ml.reply["status"] = 500
+    r = c.post("/chat", json=question)
+    fake_ml.reply["status"] = 200
+    assert r.status_code == 503 and r.json()["detail"] == "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın."
+
+    chat.QUESTIONS_PER_MINUTE = 20
+    chat._asked_at.clear()
+    codes = [c.post("/chat", json=question).status_code for _ in range(21)]
+    assert codes == [200] * 20 + [429], codes
+    assert c.post("/chat", json=question).json()["detail"] == "Çox sual göndərdiniz. Bir dəqiqə sonra yenidən yoxlayın."
+    chat._asked_at.clear()
+    print("ok  chat: answer, not found, 422 for empty/too long, 503 when ML fails, CORS, 429 after 20 a minute")
 
 
 def main():
