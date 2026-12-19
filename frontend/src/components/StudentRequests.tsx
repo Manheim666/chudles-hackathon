@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { LogoMark } from "@/components/Logo";
 import { api } from "@/lib/api";
 import {
-  buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, initialValues, ordinal, TEMPLATES,
+  buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, EXTS, initialValues, MAX_MB, ordinal, TEMPLATES,
   type Errors, type Field, type Person, type Template,
 } from "@/lib/student";
 
@@ -20,16 +20,25 @@ export function StudentRequests({ profile }: { profile?: Person }) {
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
-  const [sent, setSent] = useState<{ intake: string } | null>(null);
+  const [sent, setSent] = useState<{ intake: string; files: number; failed: string[] } | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const known = new Set(files.map((f) => f.name + f.size));
+    setFiles([...files, ...Array.from(list).filter((f) => !known.has(f.name + f.size))]);
+    setErrors((cur) => { const next = { ...cur }; delete next.files; return next; });
+  };
 
   const open = (t: Template) => { setTpl(t); setV(initialValues(t, new Date())); setErrors({}); setFail(""); window.scrollTo({ top: 0 }); };
   const back = () => { setTpl(null); setErrors({}); };
-  const reset = () => { setTpl(null); setV({}); setErrors({}); setSent(null); };
+  const reset = () => { setTpl(null); setV({}); setErrors({}); setSent(null); setFiles([]); };
 
   const submit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!tpl) return;
-    const errs = checkForm(tpl, p, v, []);
+    const errs = checkForm(tpl, p, v, files);
     setErrors(errs);
     if (Object.keys(errs).length) {
       document.getElementById(Object.keys(errs)[0])?.focus();
@@ -39,10 +48,17 @@ export function StudentRequests({ profile }: { profile?: Person }) {
     setFail("");
     try {
       const fd = new FormData();
-      fd.set("text", buildText(tpl, p, v, [], new Date()));
+      fd.set("text", buildText(tpl, p, v, files.map((f) => f.name), new Date()));
       fd.set("source", "upload");
       const r = await api.upload(fd);
-      setSent({ intake: r.intake_number });
+      const failed: string[] = [];
+      for (const file of files) {
+        const ffd = new FormData();
+        ffd.set("file", file);
+        ffd.set("source", "upload");
+        await api.upload(ffd).catch(() => failed.push(file.name));
+      }
+      setSent({ intake: r.intake_number, files: files.length - failed.length, failed });
     } catch (err) {
       setFail((err as Error).message || "Server cavab vermir");
     } finally {
@@ -80,6 +96,8 @@ export function StudentRequests({ profile }: { profile?: Person }) {
           <span className="done-icon"><Icon name="check" size={20} /></span>
           <h1 className="h1">Müraciətiniz qəbul edildi</h1>
           <p className="lead">Qeydiyyat nömrəsi: <b className="st-num">{sent.intake}</b></p>
+          {sent.files > 0 && <p className="muted">{sent.files} əlavə sənəd göndərildi.</p>}
+          {sent.failed.length > 0 && <p className="st-err" role="alert">Göndərilmədi: {sent.failed.join(", ")}. Bu faylları kargüzara ayrıca təqdim edin.</p>}
           <p className="muted">Bu nömrəni saxlayın. Müraciət aidiyyəti şöbəyə yönləndiriləcək, cavab yazdığınız əlaqə vasitəsi ilə gələcək.</p>
           <button className="btn btn-primary" onClick={reset}>Yeni müraciət</button>
         </section>
@@ -141,6 +159,35 @@ export function StudentRequests({ profile }: { profile?: Person }) {
               </div>
             </fieldset>
 
+            <fieldset className="st-set">
+              <legend className="label">Əlavə sənədlər <span className="muted">(istəyə görə)</span></legend>
+              <div
+                className={`drop st-drop ${over ? "over" : ""}`}
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files); }}
+              >
+                <span className="drop-icon"><Icon name="upload" size={22} /></span>
+                <span className="muted">Faylı bura atın və ya</span>
+                <button type="button" className="btn btn-sm" onClick={() => fileInput.current?.click()}>Fayl seçin</button>
+                <span className="muted st-drop-note">PDF, Word, şəkil və ya TXT · hər biri ən çox {MAX_MB}&nbsp;MB</span>
+                <input ref={fileInput} type="file" accept={EXTS.join(",")} multiple hidden aria-label="Əlavə sənəd seçin" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+              </div>
+              {files.length > 0 && (
+                <ul className="st-files">
+                  {files.map((x, i) => (
+                    <li key={x.name + x.size}>
+                      <Icon name="doc" size={16} />
+                      <span className="trunc" title={x.name}>{x.name}</span>
+                      <span className="muted">{Math.max(1, Math.round(x.size / 1024))} KB</span>
+                      <button type="button" className="icon-btn" aria-label={`${x.name} sil`} onClick={() => setFiles(files.filter((_, j) => j !== i))}><Icon name="x" size={14} /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {err("files")}
+            </fieldset>
+
             {fail && <div className="warn-box" style={{ color: "var(--danger)" }}>Göndərilmədi: {fail}</div>}
             <button type="submit" className="btn btn-primary btn-block" disabled={busy}>{busy ? "Göndərilir…" : "Göndər"}</button>
             <p className="lock-note"><Icon name="lock" size={14} />Məlumatlarınız yalnız universitet daxilində işlənir.</p>
@@ -148,7 +195,7 @@ export function StudentRequests({ profile }: { profile?: Person }) {
 
           <aside className="st-preview" aria-label="Ərizənin görünüşü">
             <div className="label">Ərizə belə görünəcək</div>
-            <Paper tpl={tpl} p={p} v={v} />
+            <Paper tpl={tpl} p={p} v={v} files={files.map((f) => f.name)} />
           </aside>
         </form>
       )}
@@ -179,8 +226,8 @@ function FieldInput({ f, value, onChange, aria, error }: {
   return <label className={`st-field ${f.type === "textarea" || f.type === "text" ? "st-wide" : ""}`}>{label}{input}{error}</label>;
 }
 
-function Paper({ tpl, p, v }: { tpl: Template; p: Person; v: Record<string, string> }) {
-  const l = buildLetter(tpl, p, v, [], new Date());
+function Paper({ tpl, p, v, files }: { tpl: Template; p: Person; v: Record<string, string>; files: string[] }) {
+  const l = buildLetter(tpl, p, v, files, new Date());
   // "…" marks a blank the student has not filled yet.
   const mark = (s: string) => s.split("…").flatMap((part, i) => (i ? [<span key={i} className="st-blank">______</span>, part] : [part]));
   return (
