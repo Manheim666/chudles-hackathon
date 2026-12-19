@@ -12,7 +12,6 @@ from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import FeatureUnion, make_pipeline
 from sklearn.svm import LinearSVC
 
-CASES, SPLIT, CORPUS = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 FOLDS = 3
 
 
@@ -20,9 +19,9 @@ def normalize(text):
     return unicodedata.normalize("NFC", text).lower()
 
 
-def load_train():
-    text = {f"{r['category']}/{r['case']}": r["text"] for r in csv.DictReader(open(CASES, encoding="utf-8"))}
-    rows = [r for r in csv.DictReader(open(SPLIT, encoding="utf-8")) if r["split"] == "train"]
+def load_train(cases, split):
+    text = {f"{r['category']}/{r['case']}": r["text"] for r in csv.DictReader(open(cases, encoding="utf-8"))}
+    rows = [r for r in csv.DictReader(open(split, encoding="utf-8")) if r["split"] == "train"]
     return [normalize(text[r["case_key"]]) for r in rows], np.array([r["label"] for r in rows]), [r["group"] for r in rows]
 
 
@@ -78,9 +77,10 @@ def coverage_at(confidence, correct, target):
 
 
 def main():
-    texts, labels, groups = load_train()
+    cases, split, corpus = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+    texts, labels, groups = load_train(cases, split)
     texts = np.array(texts, dtype=object)
-    extra_texts, extra_labels = load_synthetic(CORPUS)
+    extra_texts, extra_labels = load_synthetic(corpus)
     print(f"synthetic training letters {len(extra_labels)} (train side of each fold only)")
     folds = list(StratifiedGroupKFold(n_splits=FOLDS, shuffle=True, random_state=13).split(texts, labels, groups))
     print(f"train letters {len(labels)}, {FOLDS}-fold CV by group")
