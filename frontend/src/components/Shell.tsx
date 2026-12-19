@@ -112,6 +112,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   // Students see only their own form, without the clerk sidebar.
   if (path.startsWith("/send")) return <main className="student">{children}</main>;
+  // LMS prototype draws its own frame.
+  if (path.startsWith("/lms")) return <>{children}</>;
 
   return (
     <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}>

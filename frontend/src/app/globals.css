@@ -560,17 +560,36 @@ details.history[open] { padding-bottom: 14px; }
 
 /* ---------- student request form (/send) ---------- */
 .student { min-height: 100vh; background: var(--bg); padding: 32px 16px 48px; }
-.st-wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.st-wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 .st-top { display: flex; align-items: center; gap: 12px; }
 /* LogoMark is drawn light for the navy sidebar, so it sits on the same navy here. */
 .st-badge { background: var(--brand); border-radius: 12px; padding: 8px 10px; display: flex; isolation: isolate; }
 .st-top div { display: flex; flex-direction: column; line-height: 1.25; }
 .st-top span { font-size: 13px; color: var(--ink-3); }
-.st-card { padding: 28px; display: flex; flex-direction: column; gap: 22px; }
+.st-card { padding: 32px 36px; display: flex; flex-direction: column; gap: 22px; }
 .st-set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .st-set legend { padding: 0; margin-bottom: 12px; }
-.st-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.st-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; }
 .st-wide { grid-column: 1 / -1; }
+.st-pick { display: flex; flex-direction: column; gap: 20px; }
+.st-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.st-tpl { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.st-tpl:hover { border-color: var(--primary); box-shadow: 0 6px 20px -12px var(--primary); transform: translateY(-2px); }
+.st-tpl:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.st-tpl b { font-family: var(--display); font-size: 16px; margin-top: 6px; }
+.st-tpl .muted { font-size: 13px; line-height: 1.4; }
+.st-tpl-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; }
+.st-fill { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1000px) { .st-fill { grid-template-columns: 1fr; } }
+.st-back { margin: -6px 0 6px -10px; gap: 4px; }
+/* A long letter scrolls inside the preview, so its end is always reachable. */
+.st-preview { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 40px); overflow-y: auto; padding: 0 4px 24px; margin: 0 -4px; }
+.st-paper { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-radius: 6px; box-shadow: 0 18px 40px -24px rgba(15, 30, 60, 0.35); padding: 40px 38px; font-family: var(--serif); font-size: 14.5px; line-height: 1.6; aspect-ratio: 1 / 1.414; display: flex; flex-direction: column; flex: none; overflow-wrap: anywhere; }
+.st-paper-to { margin-left: auto; width: fit-content; max-width: 70%; margin-bottom: 28px; }
+.st-paper-h { text-align: center; font-weight: 700; letter-spacing: 0.12em; margin-bottom: 18px; }
+.st-paper p { margin: 0 0 10px; text-indent: 2em; white-space: pre-wrap; }
+.st-paper-foot { margin-top: auto; padding-top: 26px; font-size: 13.5px; }
+.st-blank { color: var(--ink-3); }
 @media (max-width: 600px) { .st-grid { grid-template-columns: 1fr; } .st-card { padding: 20px; } }
 .st-field { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; font-weight: 500; }
 .st-inp { height: 40px; border: 1px solid var(--field); border-radius: 11px; padding: 0 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 400; }
@@ -581,5 +600,60 @@ details.history[open] { padding-bottom: 14px; }
 .st-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .st-files li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
 .st-files .trunc { flex: 1; min-width: 0; }
-.st-done { align-items: flex-start; gap: 12px; }
+.st-done { align-items: flex-start; gap: 12px; max-width: 640px; }
 .st-num { font-family: var(--display); color: var(--primary); }
+
+/* ---------- LMS prototype (/lms): SEMS frame around the student request page ---------- */
+.lms { --lms-teal: #2f6b5f; --lms-ink: #24584d; --lms-mint: #eef8f5; --lms-gold: #b39a6b; --lms-line: #e6e6e6;
+  --primary: var(--lms-teal); --primary-dark: #24554b; --primary-soft: #e6f3ef;
+  display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 18px; height: 100vh; overflow: hidden; padding: 14px; background: #f4f4f4; color: #1f2522; font-family: var(--display); }
+.lms-side { position: relative; height: 100%; background: #fff; border: 1px solid var(--lms-line); border-radius: 14px; padding: 14px 14px 20px; display: flex; flex-direction: column; overflow-y: auto; }
+/* Logo cropped from the SEMS screenshot (lmsmog.png), at the size it has there. */
+.lms-logo { align-self: center; width: 100px; height: 71px; flex: none; background: url(/lms-logo.png) center / contain no-repeat; margin-top: 4px; }
+.lms-collapse { position: absolute; right: 12px; top: 70px; width: 36px; height: 36px; border-radius: 50%; background: var(--lms-mint); color: var(--lms-teal); display: flex; align-items: center; justify-content: center; }
+.lms-profile { position: relative; margin: 26px 16px 0; border-radius: 16px; background: var(--lms-mint); text-align: center; padding: 0 12px 18px; overflow: hidden; }
+.lms-cover { height: 118px; margin: 0 -12px; background: repeating-linear-gradient(135deg, #e3f1ec 0 10px, #eef8f5 10px 22px); }
+.lms-avatar { width: 104px; height: 104px; margin: -110px auto 0; position: relative; border-radius: 50%; background: #e4e4e4; border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; color: #555; }
+.lms-profile h2 { margin: 18px 0 8px; font-size: 19px; line-height: 1.2; color: var(--lms-ink); }
+.lms-profile dl { margin: 0; font-size: 14px; line-height: 1.35; display: flex; flex-direction: column; gap: 6px; }
+.lms-profile dt { display: inline; color: var(--lms-teal); }
+.lms-profile dd { display: inline; margin: 0; }
+.lms-nav { margin-top: 38px; display: flex; flex-direction: column; gap: 6px; }
+.lms-nav-label { font-size: 12px; color: #8a8f8c; margin: 0 0 8px 2px; }
+.lms-nav button { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 15px; color: #1f2522; text-align: left; cursor: pointer; }
+.lms-nav button:hover { background: #f6faf8; }
+.lms-nav button.on { background: var(--lms-mint); }
+.lms-nav button.on .lms-nav-icon { color: var(--lms-teal); }
+.lms-nav-icon { display: flex; color: #2b3330; }
+.lms-more { margin-left: auto; display: flex; transform: rotate(90deg); color: #2b3330; }
+.lms-new { margin-left: auto; font-size: 11px; font-weight: 600; color: #fff; background: var(--lms-teal); border-radius: 6px; padding: 2px 7px; }
+.lms-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }
+.lms-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; border-radius: 14px; }
+.lms-top { flex: none; display: flex; align-items: center; gap: 22px; height: 68px; padding: 0 16px 0 14px; background: #fff; border: 1px solid var(--lms-line); border-radius: 14px; }
+.lms-title { flex: 1; color: var(--lms-gold); font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lms-lang { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 8px; border-radius: 10px; background: #f2f9f7; color: var(--lms-teal); font-weight: 700; font-size: 14px; }
+.lms-lang svg { transform: rotate(90deg); }
+.lms-round { width: 40px; height: 40px; border-radius: 50%; background: #f2f9f7; color: var(--lms-teal); display: flex; align-items: center; justify-content: center; }
+.lms-bar { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+.lms-bar b { flex: 1; font-size: 18px; }
+.lms-folder { display: flex; color: #4c8b7e; }
+.lms-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border: 1px solid #dcdcdc; border-radius: 10px; background: #fff; color: #333; }
+.lms-search input { border: 0; outline: 0; font: inherit; width: 140px; background: none; }
+.lms-btn { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 1px solid #dcdcdc; border-radius: 10px; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.lms-row { display: flex; align-items: center; gap: 16px; padding: 14px 16px; background: #fff; border-radius: 12px; }
+.lms-row > div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.lms-row b { color: var(--lms-ink); font-size: 17px; }
+.lms-row span { font-size: 14px; color: #444; }
+.lms-row .lms-btn { border-color: var(--lms-ink); border-radius: 12px; font-weight: 500; }
+.lms-star { display: flex; color: #999; }
+.lms-empty { padding: 40px; text-align: center; color: #666; background: #fff; border-radius: 12px; }
+.lms-empty button { border: 0; background: none; color: var(--lms-teal); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.st-embed { max-width: none; margin: 0; }
+@media (max-width: 1100px) { .lms .st-fill { grid-template-columns: 1fr; } .lms .st-preview { position: static; max-height: none; } }
+/* The text box grows with what is typed, up to a limit, then scrolls. */
+.st-field .paste { field-sizing: content; max-height: 360px; }
+.lms .st-preview { top: 0; max-height: calc(100vh - 132px); }
+/* A full sheet, as tall as the scroll area allows. */
+.lms .st-paper { aspect-ratio: auto; min-height: max(560px, calc(100vh - 190px)); }
+.st-profile { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); color: var(--ink-2); font-size: 13.5px; }
+@media (max-width: 900px) { .lms { grid-template-columns: 1fr; height: auto; overflow: visible; } .lms-side { height: auto; } .lms-body { overflow: visible; } .lms-collapse { display: none; } .lms-title { white-space: normal; font-size: 14px; } }

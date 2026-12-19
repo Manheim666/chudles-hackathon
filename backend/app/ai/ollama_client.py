@@ -29,6 +29,8 @@ async def chat(
         "model": model or settings.model_name,
         "messages": messages,
         "stream": False,
+        # Thinking models (gemma4) otherwise spend num_predict on reasoning and return empty content.
+        "think": False,
         "options": {"temperature": temperature},
     }
     if schema is not None:
