@@ -50,10 +50,12 @@ export default function InboxPage() {
     };
   }, [tab, urgentOnly, search]);
 
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const n = ++latestLoad.current;
     api.documents(params)
-      .then((d) => { setDocs(d); setError(""); })
-      .catch((e) => setError((e as Error).message));
+      .then((d) => { if (n === latestLoad.current) { setDocs(d); setError(""); } })
+      .catch((e) => { if (n === latestLoad.current) setError((e as Error).message); });
   }, [params]);
 
   useEffect(() => { load(); }, [load]);

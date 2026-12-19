@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, fmtClock, fmtDate, type Department, type Doc } from "@/lib/api";
 import { deptIcon, fileKind, ink, tint } from "@/lib/ui";
 import { Icon } from "./Icon";
+import { useShell } from "./Shell";
 import { LiveReading } from "./LiveReading";
 import { DocSkeleton } from "./Skeleton";
 
@@ -23,6 +24,7 @@ type Props = {
 export function DocView({ docId, refreshKey, liveStep, departments, queue, onSent, onChanged, onLater, onBack }: Props) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [err, setErr] = useState("");
+  const { notify } = useShell();
 
   useEffect(() => {
     api.document(docId).then((d) => { setDoc(d); setErr(""); }).catch((e) => setErr((e as Error).message));
@@ -31,7 +33,15 @@ export function DocView({ docId, refreshKey, liveStep, departments, queue, onSen
   if (err) return <div className="card empty"><strong>Sənəd açılmadı</strong>{err}</div>;
   if (!doc) return <DocSkeleton />;
 
-  const reopen = async () => { await api.reopen(doc.id); setDoc(await api.document(doc.id)); onChanged(); };
+  const reopen = async () => {
+    try {
+      await api.reopen(doc.id);
+      setDoc(await api.document(doc.id));
+      onChanged();
+    } catch (e) {
+      notify({ kind: "warn", title: "Geri qaytarılmadı", text: (e as Error).message });
+    }
+  };
 
   if (doc.status === "processing") {
     return (

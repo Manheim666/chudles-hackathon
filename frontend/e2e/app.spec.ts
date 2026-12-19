@@ -1,0 +1,100 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const API = "http://localhost:8001";
+
+async function login(page: Page, username: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("İstifadəçi adı").fill(username);
+  await page.getByLabel("Şifrə").fill(password);
+  await page.getByRole("button", { name: "Daxil ol" }).click();
+  await expect(page.getByRole("heading", { name: "Gələn sənədlər" })).toBeVisible();
+}
+
+test("signed-out visitor is sent to the login page", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("button", { name: "Daxil ol" })).toBeVisible();
+});
+
+test("wrong password shows an error and stays on login", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Daxil ol" }).click();
+  await expect(page.getByText("İstifadəçi adını və şifrəni yazın")).toBeVisible();
+  await page.getByLabel("İstifadəçi adı").fill("admin");
+  await page.getByLabel("Şifrə").fill("yanlış");
+  await page.getByRole("button", { name: "Daxil ol" }).click();
+  await expect(page.getByText("İstifadəçi adı və ya şifrə yanlışdır")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("clerk sees the inbox but not the admin panel", async ({ page }) => {
+  await login(page, "filologiya", "filol123");
+  await expect(page.getByText("Filologiya fakültəsi")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Admin paneli" })).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.getByText("Bu səhifə yalnız admin üçündür")).toBeVisible();
+});
+
+test("admin opens the analysis tab with real numbers", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.getByRole("link", { name: "Admin paneli" }).click();
+  await page.getByRole("tab", { name: "Analiz" }).click();
+  await expect(page.getByText("Daxil olan")).toBeVisible();
+  await expect(page.getByText("Son tarixi keçən və yaxınlaşan")).toBeVisible();
+  await expect(page.getByText("Statistika serverdən gəlmədi")).toHaveCount(0);
+});
+
+test("pasted letter is queued and lands in review when the model is down", async ({ page, request }) => {
+  await login(page, "umumi", "umumi123");
+  await page.getByLabel("Əsas menyu").getByRole("link", { name: "Yeni sənəd" }).click();
+  const marker = `E2E yoxlama məktubu ${Date.now()}`;
+  await page.getByLabel("Məktubun mətni").fill(`${marker}\nYataqxanada istilik yoxdur, təcili baxın.`);
+  await page.getByRole("button", { name: "Əlavə et" }).click();
+  await expect.poll(async () => {
+    const docs = await (await request.get(`${API}/documents`, { params: { q: marker } })).json();
+    return docs[0]?.status;
+  }, { timeout: 20_000 }).toBe("pending_review");
+});
+
+test("clerk sends a waiting letter to a department and takes it back", async ({ page, request }) => {
+  const waiting = (await (await request.get(`${API}/documents`, { params: { tab: "review" } })).json())
+    .find((d: { status: string; decision: unknown }) => d.status === "pending_review" && d.decision);
+  await login(page, "umumi", "umumi123");
+  await page.goto(`/documents/${waiting.id}`);
+  const send = page.getByRole("button", { name: /şöbəsinə göndər/ });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`)).json()).status).toBe("sent");
+
+  await page.goto(`/documents/${waiting.id}`);
+  await page.getByRole("button", { name: "Səhvdir? Geri qaytar" }).click();
+  await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`)).json()).status).toBe("pending_review");
+});
+
+test("sign out returns to login", async ({ page }) => {
+  await login(page, "admin", "admin");
+  await page.getByRole("button", { name: "Çıxış" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("student request form checks fields, then sends", async ({ page, request }) => {
+  await page.goto("/send");
+  await page.getByRole("button", { name: "Göndər", exact: true }).click();
+  await expect(page.getByText("Ad və soyadınızı yazın")).toBeVisible();
+
+  const subject = `E2E müraciət ${Date.now()}`;
+  await page.getByLabel("Ad, soyad").fill("Test Tələbə");
+  await page.getByLabel("Tələbə bileti nömrəsi").fill("AB12345");
+  await page.getByLabel("Fakültə").selectOption({ index: 1 });
+  await page.getByLabel("Kurs").selectOption("2");
+  await page.getByLabel("E-poçt və ya telefon").fill("test@example.com");
+  await page.getByRole("radio").first().click();
+  await page.getByLabel(/Mövzu/).fill(subject);
+  await page.getByLabel("Mətn").fill("Yataqxanada otaq dəyişikliyi üçün müraciət edirəm.");
+  await page.getByRole("button", { name: "Göndər", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Müraciətiniz qəbul edildi" })).toBeVisible();
+  const docs = await (await request.get(`${API}/documents`, { params: { q: subject } })).json();
+  expect(docs).toHaveLength(1);
+});

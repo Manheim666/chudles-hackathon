@@ -17,7 +17,17 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const [liveStep, setLiveStep] = useState<string | undefined>();
   const [queue, setQueue] = useState<Doc[]>([]);
 
-  useEffect(() => { api.departments().then(setDepartments).catch(() => {}); }, []);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let warned = false;
+    const load = () => api.departments().then(setDepartments).catch((e) => {
+      if (!warned) notify({ kind: "warn", title: "Şöbələr yüklənmədi", text: `${(e as Error).message}. Yenidən cəhd edilir…` });
+      warned = true;
+      timer = setTimeout(load, 3000);
+    });
+    load();
+    return () => clearTimeout(timer);
+  }, [notify]);
 
   const loadQueue = useCallback(() => {
     api.documents({ tab: "review" }).then((d) => setQueue(d.filter((x) => x.status === "pending_review"))).catch(() => {});
