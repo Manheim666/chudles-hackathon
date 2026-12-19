@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "train"))
-from compare import CANDIDATES, load_synthetic, load_train, normalize
+from compare import CANDIDATES, load_train, normalize
 
 OLLAMA = "http://localhost:11434/api/generate"
 MODEL = "gemma4:e4b"
@@ -33,13 +33,12 @@ def transcribe(image):
 
 
 def main():
-    data, split, corpus, out = (Path(a) for a in sys.argv[1:5])
+    data, split, out = (Path(a) for a in sys.argv[1:4])
     manifest = list(csv.DictReader(open(data / "manifest.csv", encoding="utf-8")))
     held = [r for r in csv.DictReader(open(split, encoding="utf-8")) if r["split"] == "handwritten"]
 
     texts, labels, _ = load_train(data / "cases_labelled.csv", split)
-    extra_texts, extra_labels = load_synthetic(corpus)
-    model = CANDIDATES["tfidf_words_lr"]().fit(np.concatenate([texts, extra_texts]), np.concatenate([labels, extra_labels]))
+    model = CANDIDATES["tfidf_words_lr"]().fit(texts, labels)
 
     rows = []
     for case in held:

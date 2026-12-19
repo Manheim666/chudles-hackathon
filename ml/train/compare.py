@@ -25,21 +25,6 @@ def load_train(cases, split):
     return [normalize(text[r["case_key"]]) for r in rows], np.array([r["label"] for r in rows]), [r["group"] for r in rows]
 
 
-def load_synthetic(corpus):
-    texts, labels = [], []
-    for row in csv.DictReader(open(Path(__file__).resolve().parents[2] / "data/synthetic/elm_letters.csv", encoding="utf-8")):
-        texts.append(normalize(row["text"]))
-        labels.append(row["label"])
-    for name in ("labels.csv", "test_labels.csv"):
-        for row in csv.DictReader(open(corpus / name, encoding="utf-8")):
-            if row["kind"] == "letter" and row["label_department"] == "MALIYYE":
-                body = (corpus / row["file"]).read_text(encoding="utf-8")
-                body = body.replace("SİNTETİK / SYNTHETIC", "").replace("#", "").replace("*", "")
-                texts.append(normalize(body))
-                labels.append("MALIYYE")
-    return np.array(texts, dtype=object), np.array(labels)
-
-
 def words():
     return TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, min_df=1)
 
@@ -77,11 +62,9 @@ def coverage_at(confidence, correct, target):
 
 
 def main():
-    cases, split, corpus = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+    cases, split = Path(sys.argv[1]), Path(sys.argv[2])
     texts, labels, groups = load_train(cases, split)
     texts = np.array(texts, dtype=object)
-    extra_texts, extra_labels = load_synthetic(corpus)
-    print(f"synthetic training letters {len(extra_labels)} (train side of each fold only)")
     folds = list(StratifiedGroupKFold(n_splits=FOLDS, shuffle=True, random_state=13).split(texts, labels, groups))
     print(f"train letters {len(labels)}, {FOLDS}-fold CV by group")
     print(f"{'model':24} {'macroF1':>8} {'acc':>6} {'auto@95%':>9} {'auto@90%':>9}")
@@ -89,8 +72,7 @@ def main():
         pred = np.empty(len(labels), dtype=object)
         conf = np.zeros(len(labels))
         for train_idx, test_idx in folds:
-            model = build().fit(np.concatenate([texts[train_idx], extra_texts]),
-                                np.concatenate([labels[train_idx], extra_labels]))
+            model = build().fit(texts[train_idx], labels[train_idx])
             proba = model.predict_proba(texts[test_idx])
             pred[test_idx] = model.classes_[proba.argmax(1)]
             conf[test_idx] = proba.max(1)
