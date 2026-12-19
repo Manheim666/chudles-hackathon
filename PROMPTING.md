@@ -37,11 +37,11 @@ Filled example:
 
 ```
 Goal: add an endpoint that returns the documents waiting for human review.
-Context: issue #14. Files: api/app/routes.py, api/app/schemas.py. The document
+Context: issue #14. Files: backend/app/routes.py, backend/app/schemas.py. The document
 statuses are listed in docs/api-contract.md.
 Constraints: do not change existing routes or the database models. No new
 dependencies.
-Done when: pytest api/tests/test_review_queue.py passes and the curl call
+Done when: pytest backend/tests/test_review_queue.py passes and the curl call
 for the review status listed in the contract returns a JSON list.
 Ask me about: the sort order, and whether the list is paginated.
 ```
@@ -57,7 +57,7 @@ could write the spec. Then show me the spec before writing any code.
 ## Rules that get better results
 
 1. **Be specific.** Name the file, describe the symptom, and say what "fixed" looks like. A vague prompt costs you a round of corrections.
-2. **Point to files.** Type `@` and a path, like `@api/app/routes.py`, to put that file into your prompt. Claude then reads the right file instead of searching.
+2. **Point to files.** Type `@` and a path, like `@backend/app/routes.py`, to put that file into your prompt. Claude then reads the right file instead of searching.
 3. **One task per session.** Run `/clear` when you switch tasks. Old history makes answers worse and uses more of your limit.
 4. **Use plan mode for multi-file work.** Press `Shift+Tab` until it shows plan mode, or start a single prompt with `/plan`. Claude then reads and proposes before editing, and you approve the plan.
 5. **Give it a check to run.** Ask for a test first, or name a command that must pass. Claude can only know it is done if something can prove it.
@@ -75,12 +75,12 @@ Words like "think hard" or "be thorough" are ordinary text. They do not make Cla
 
 Replace the parts in angle brackets.
 
-### Backend (`api/`)
+### Backend (`backend/`)
 
 ```
-Issue #<n>. Add a FastAPI route <METHOD /path> in api/app/routes.py that
-<does what>. Use the existing schemas in api/app/schemas.py. Write the pytest
-test first in api/tests/, show it to me, then make it pass. Do not change
+Issue #<n>. Add a FastAPI route <METHOD /path> in backend/app/routes.py that
+<does what>. Use the existing schemas in backend/app/schemas.py. Write the pytest
+test first in backend/tests/, show it to me, then make it pass. Do not change
 other routes.
 ```
 
@@ -91,7 +91,7 @@ applying anything. Ask me about the column names.
 ```
 
 ```
-Check api/ against docs/api-contract.md. List every route or field that
+Check backend/ against docs/api-contract.md. List every route or field that
 differs, as a table. Do not fix anything yet.
 ```
 
@@ -263,10 +263,10 @@ You can also use `/rewind` to go back to the prompt before the change.
 
 | Bad | Better |
 |---|---|
-| "fix the upload" | "Uploading a PDF over 5 MB returns 500. Here is the error: <paste>. Look at the upload route in api/app/routes.py. Add a test that reproduces it, then fix it." |
+| "fix the upload" | "Uploading a PDF over 5 MB returns 500. Here is the error: <paste>. Look at the upload route in backend/app/routes.py. Add a test that reproduces it, then fix it." |
 | "make the frontend look nice" | "Apply the colors and spacing from design/<file> to the review queue page. Do not change layout or logic." |
 | "add AI to classify documents" | "Issue #<n>. Train a baseline classifier in ml/ on data/<file>. Print the agreed metrics on the test set. Ask me which model to use." |
-| "write tests" | "Write pytest tests for the status changes in api/app/services.py: allowed changes, a forbidden change, and an unknown status." |
+| "write tests" | "Write pytest tests for the status changes in backend/app/services.py: allowed changes, a forbidden change, and an unknown status." |
 | "why doesn't it work" | "<paste the command and full error>. What is the root cause? Do not change files yet." |
 | "build the chatbot" | "Build only the search part of the chatbot over data/kb/. Return 3 passages with sources. No answer generation yet." |
 

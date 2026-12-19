@@ -9,7 +9,7 @@ Your role comes from your GitHub login (`gh api user --jq .login`) through this 
 | Role | GitHub login | Area | Owns paths |
 |---|---|---|---|
 | `asif-habilov` | `Manheim666` | Lead, scope, AI/ML, data, evaluation, final merge | `ml/`, `data/` |
-| `ayhan` | `AyhanAghayev` | Backend: API, database, document statuses, deadlines, notifications; backend half of Docker, integration checks and demo data | `api/` |
+| `ayhan` | `AyhanAghayev` | Backend: API, database, document statuses, deadlines, notifications; backend half of Docker, integration checks and demo data | `backend/` |
 | `yunis` | `YunisSadig` | Frontend and integration: React app, frontend half of Docker, CI, demo tag | `frontend/`, `.github/workflows/` |
 | `asif-hajizada` | `hajizadaaa` | Design, UI styling and Azerbaijani text, demo path, slides | `design/`, `frontend/src/locales/az.json`, `frontend/src/theme.ts` |
 
@@ -115,7 +115,7 @@ Before editing `docs/api-contract.md`, `taxonomy.yaml` or `docker-compose.yml`:
 | Branch | What goes there | Main folders |
 |---|---|---|
 | `front` | React app, pages, components, API calls from the UI | `frontend/` |
-| `back` | API, database, document statuses, deadlines, notifications | `api/` |
+| `back` | API, database, document statuses, deadlines, notifications | `backend/` |
 | `ml` | OCR, classification, field extraction, data, evaluation | `ml/`, `data/` |
 | `design` | UI styling, Azerbaijani text, demo path, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` |
 | `infra` | Docker, CI, team tools, repo docs | `docker-compose.yml`, `.github/`, `tools/`, `*.md` |
@@ -125,7 +125,7 @@ Branches belong to areas, not to people. Pick the branch that matches the folder
 - Commit often, push often. When a piece works, open a PR from the area branch into `main` with the template filled in and the issue number in the title (`#7 add assign endpoint`). The lead tests it together with everyone else's branch in the integration folder, then merges with a merge commit.
 - After a merge, run `git pull origin main` on your branch so you build on the latest code.
 - Small PRs, several a day. A PR that sits for hours will conflict.
-- Conventional Commits with the folder as scope: `feat(api): add assign endpoint`.
+- Conventional Commits with the folder as scope: `feat(backend): add assign endpoint`.
 - No secrets, `.env`, model files, uploads or `node_modules` in commits. Never copy Claude login files, API keys or tokens into the repo; `.gitignore` blocks the usual names, but check `git status` before committing.
 
 ## Code

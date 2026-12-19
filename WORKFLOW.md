@@ -7,7 +7,7 @@ This repo is our team's entry for the BSU hackathon: a system that routes incomi
 | Branch | What goes there | Main folders |
 |---|---|---|
 | `front` | React app, pages, components, API calls from the UI | `frontend/` |
-| `back` | API, database, document statuses, deadlines, notifications | `api/` |
+| `back` | API, database, document statuses, deadlines, notifications | `backend/` |
 | `ml` | OCR, classification, field extraction, data, evaluation | `ml/`, `data/` |
 | `design` | UI styling, Azerbaijani text, demo path, slides | `design/`, `frontend/src/theme.ts`, `frontend/src/locales/az.json` |
 | `infra` | Docker, CI, team tools, repo docs | `docker-compose.yml`, `.github/`, `tools/`, `*.md` |
@@ -36,7 +36,7 @@ The work loop:
 ```bash
 git status
 git add <the files you changed>
-git commit -m "feat(api): upload route"
+git commit -m "feat(backend): upload route"
 git push
 gh pr create --base main --head <area-branch> --fill
 ```
@@ -53,7 +53,7 @@ git push
 Rules:
 - The lead merges with "Create a merge commit", not squash, because area branches live on. Area branches are never deleted.
 - Never rebase or force-push an area branch. Resolve conflicts by pulling `main` and committing the fix.
-- Commit messages: `type(scope): what`, for example `feat(api): ...`, `fix(frontend): ...`, `docs: ...`.
+- Commit messages: `type(scope): what`, for example `feat(backend): ...`, `fix(frontend): ...`, `docs: ...`.
 - Small PRs that do one thing are reviewed faster.
 
 ## Pull requests
