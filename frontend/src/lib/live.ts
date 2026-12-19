@@ -15,9 +15,9 @@ export type LiveData = {
   fields?: Record<string, string | null>;
   evidence?: string[];
   department?: string;
-  index?: number;
-  k?: number;
-  vote?: string | null;
+  label?: string | null;
+  confidence?: number;
+  source?: "classifier" | "llm" | null;
   derkenar?: string | null;
   executor?: string | null;
 };

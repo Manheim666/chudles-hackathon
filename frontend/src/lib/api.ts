@@ -6,6 +6,7 @@ export const WS_URL = API.replace(/^http/, "ws") + "/ws";
 export type DeptRef = { id: number; name: string; color: string };
 export type Executor = { id: number; name: string; title: string };
 export type Department = DeptRef & {
+  code?: string | null;
   description: string;
   keywords: string;
   head: string;
@@ -19,6 +20,7 @@ export type Decision = {
   confidence: number;
   scores: Score[];
   votes: string[];
+  source?: "classifier" | "llm" | null;
   evidence: string[];
   derkenar_draft: string | null;
   model_name: string;
@@ -78,7 +80,7 @@ export type UserIn = { username: string; name: string; role: Role; unit: string;
 export type UserPatch = Partial<Omit<UserIn, "username"> & { is_active: boolean }>;
 export type ExecutorIn = { id?: number; name: string; title: string };
 export type DepartmentIn = Partial<Pick<Department, "name" | "description" | "keywords" | "head" | "color" | "is_active">> & { executors?: ExecutorIn[] };
-export type AppSettings = { auto_route_threshold: number; model_name: string; votes_k: number };
+export type AppSettings = { model_name: string };
 export type Health = { api: boolean; ollama: boolean; model: string; model_available: boolean };
 export type Filter = {
   department: string | null;
@@ -153,8 +155,6 @@ export const api = {
   stats: (period = "7d") => req<Stats>(`/stats?period=${period}`),
   log: (limit = 100) => req<LogEvent[]>(`/admin/log?limit=${limit}`),
   settings: () => req<AppSettings>("/settings"),
-  saveSettings: (auto_route_threshold: number) =>
-    req<AppSettings>("/settings", { ...json({ auto_route_threshold }), method: "PUT" }),
   updateDepartment: (id: number, body: DepartmentIn) =>
     req<Department>(`/departments/${id}`, { ...json(body), method: "PATCH" }),
   createDepartment: (body: DepartmentIn & { name: string }) => req<Department>("/departments", json(body)),

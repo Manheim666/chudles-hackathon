@@ -1,6 +1,20 @@
 import type { Doc } from "./api";
 
 const DEPT_ICON: Record<string, string> = {
+  "İnsan resursları şöbəsi": "users",
+  KADRLAR: "users",
+  "Tədris şöbəsi": "book",
+  TEDRIS: "book",
+  "Qəbul komissiyası": "cap",
+  QEBUL: "cap",
+  "Ümumi şöbə": "wrench",
+  UMUMI: "wrench",
+  "Beynəlxalq əlaqələr şöbəsi": "external",
+  BEYNELXALQ: "external",
+  "Elm şöbəsi": "flask",
+  ELM: "flask",
+  "Maliyyə departamenti": "coins",
+  MALIYYE: "coins",
   "Maliyyə": "coins",
   "Tələbə işləri": "cap",
   "Elmi işlər": "flask",
@@ -10,6 +24,10 @@ const DEPT_ICON: Record<string, string> = {
   "Tədris hissəsi": "book",
 };
 export const deptIcon = (name: string) => DEPT_ICON[name] ?? "grid";
+
+const SOURCE_LABEL: Record<string, string> = { classifier: "təsnifatçı", llm: "dil modeli" };
+export const confidenceText = (confidence: number, source?: string | null) =>
+  `Əminlik ${Math.round(confidence * 100)}%${source && SOURCE_LABEL[source] ? ` · ${SOURCE_LABEL[source]}` : ""}`;
 
 export const tint = (hex: string) => `color-mix(in srgb, ${hex} var(--tile-pct), var(--tile-base))`;
 export const ink = (hex: string) => `color-mix(in srgb, ${hex} var(--ink-pct), white)`;

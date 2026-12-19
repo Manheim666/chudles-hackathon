@@ -1,7 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
 import assert from "node:assert";
-import { countdown, deptIcon, fileKind } from "./ui.ts";
+import { confidenceText, countdown, deptIcon, fileKind } from "./ui.ts";
 
 const today = new Date(2026, 11, 19, 15, 30);
 const level = (deadline) => countdown(deadline, today);
@@ -24,4 +24,9 @@ assert.equal(file(null).kind, "txt");
 assert.equal(file("adsız").kind, "txt");
 
 assert.equal(deptIcon("heç bir şöbə"), "grid");
+assert.equal(deptIcon("İnsan resursları şöbəsi"), "users");
+assert.equal(deptIcon("MALIYYE"), "coins");
+assert.equal(confidenceText(0.936, "classifier"), "Əminlik 94% · təsnifatçı");
+assert.equal(confidenceText(0.5, "llm"), "Əminlik 50% · dil modeli");
+assert.equal(confidenceText(0.8, undefined), "Əminlik 80%");
 console.log("ui checks ok");

@@ -424,9 +424,6 @@ details.history[open] { padding-bottom: 14px; }
 .lf dt { color: var(--ink-3); }
 .lf dd { margin: 0; font-weight: 600; }
 @keyframes lf-in { to { opacity: 1; transform: none; } }
-.vote-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.vote { height: 28px; padding: 0 10px; border-radius: 9px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; background: var(--surface-3); color: var(--ink-3); animation: pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.vote.wait { animation: none; border: 1px dashed var(--field); background: transparent; }
 .live-result { padding: 14px 16px; border-radius: 12px; background: var(--primary-soft); display: flex; align-items: center; gap: 12px; animation: pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
 
 .overlay { position: fixed; inset: 0; background: var(--overlay); display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; z-index: 50; animation: fade 0.15s; backdrop-filter: blur(2px); }

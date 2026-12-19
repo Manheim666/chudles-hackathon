@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { STEP_LABEL, STEPS, type Department, type Doc } from "@/lib/api";
 import { useLive, type LiveData } from "@/lib/live";
-import { deptIcon, ink, tint } from "@/lib/ui";
+import { confidenceText, deptIcon, ink, tint } from "@/lib/ui";
 import { Icon } from "./Icon";
 
 const FIELD_LABEL: [string, string][] = [
@@ -16,8 +16,7 @@ export function LiveReading({ doc, step: initialStep, departments }: { doc: Doc;
   const [fields, setFields] = useState<Record<string, string | null> | null>(null);
   const [evidence, setEvidence] = useState<string[]>([]);
   const [suggested, setSuggested] = useState<string | null>(null);
-  const [votes, setVotes] = useState<(string | null)[]>([]);
-  const [k, setK] = useState(0);
+  const [classified, setClassified] = useState<{ confidence: number; source?: string | null } | null>(null);
   const [derk, setDerk] = useState<string | null>(null);
 
   useLive((e) => {
@@ -28,8 +27,11 @@ export function LiveReading({ doc, step: initialStep, departments }: { doc: Doc;
     if (d.fields) setFields(d.fields);
     if (d.evidence) setEvidence(d.evidence);
     if (d.department) setSuggested(d.department);
-    if (d.k) setK(d.k);
-    if (d.index !== undefined) setVotes((v) => { const n = [...v]; n[d.index!] = d.vote ?? null; return n; });
+    if (d.confidence !== undefined) {
+      const name = departments.find((x) => x.code && x.code === d.label)?.name;
+      if (name) setSuggested(name);
+      setClassified({ confidence: d.confidence, source: d.source });
+    }
     if (d.derkenar !== undefined) setDerk(d.derkenar);
   });
 
@@ -72,26 +74,13 @@ export function LiveReading({ doc, step: initialStep, departments }: { doc: Doc;
           </dl>
         )}
 
-        {k > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="label">Şöbə üçün səsvermə ({votes.filter(Boolean).length}/{k})</span>
-            <div className="vote-row">
-              {Array.from({ length: k }, (_, i) => {
-                const v = votes[i];
-                if (v === undefined) return <span key={i} className="vote wait">…</span>;
-                if (v === null) return <span key={i} className="vote">cavab yoxdur</span>;
-                return <span key={i} className="vote" style={{ background: tint(color(v)), color: ink(color(v)) }}>{v}</span>;
-              })}
-            </div>
-          </div>
-        )}
-
         {suggested && (step === "derkenar" || derk !== null) && (
           <div className="live-result">
             <span className="dept-icon" style={{ background: tint(color(suggested)), color: ink(color(suggested)), width: 34, height: 34 }}><Icon name={deptIcon(suggested)} size={18} /></span>
             <div>
               <div className="muted" style={{ fontSize: 12 }}>AI təklifi</div>
               <div style={{ fontWeight: 700 }}>{suggested}</div>
+              {classified && classified.confidence > 0 && <div className="muted" style={{ fontSize: 12 }}>{confidenceText(classified.confidence, classified.source)}</div>}
             </div>
           </div>
         )}

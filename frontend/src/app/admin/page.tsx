@@ -79,39 +79,17 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function SettingsTab() {
-  const { health, notify } = useShell();
+  const { health } = useShell();
   const [s, setS] = useState<AppSettings | null>(null);
-  const [value, setValue] = useState(80);
-  const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState("");
   useEffect(() => {
-    api.settings().then((x) => { setS(x); setValue(x.auto_route_threshold); }).catch((e) => setLoadError((e as Error).message));
+    api.settings().then(setS).catch(() => setS(null));
   }, []);
-
-  const save = async () => {
-    setBusy(true);
-    try {
-      const x = await api.saveSettings(value);
-      setS(x);
-      notify({ kind: "ok", title: `Hədd ${x.auto_route_threshold}% olaraq saxlanıldı` });
-    } catch (e) {
-      notify({ kind: "warn", title: "Saxlanmadı", text: (e as Error).message });
-    } finally { setBusy(false); }
-  };
 
   return (
     <div className="admin-grid">
       <section className="card admin-card">
-        <div className="label">Avtomatik yönləndirmə həddi</div>
-        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>AI-ın əminliyi bu həddən yuxarı olduqda sənəd yoxlamasız şöbəyə göndərilir. Qalanları yoxlama növbəsinə düşür.</p>
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <input type="range" min={50} max={100} step={5} value={value} disabled={!s} onChange={(e) => setValue(+e.target.value)} aria-label="Hədd, faizlə" style={{ flex: 1 }} />
-          <b style={{ fontSize: 22, minWidth: 56, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{s ? `${value}%` : "—"}</b>
-        </div>
-        {loadError && <div className="warn-box" role="alert">Hədd yüklənmədi: {loadError}</div>}
-        <button className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy || !s || value === s.auto_route_threshold} onClick={save}>
-          {busy ? "Saxlanılır…" : "Saxla"}
-        </button>
+        <div className="label">Avtomatik yönləndirmə</div>
+        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Təsnifatçı əmin olduqda sənəd yoxlamasız şöbəyə göndərilir. Əmin olmadıqda sənəd yoxlama növbəsinə düşür.</p>
       </section>
       <section className="card admin-card">
         <div className="label">AI vəziyyəti</div>
@@ -119,7 +97,6 @@ function SettingsTab() {
           <dt>Server</dt><dd><Dot ok={health?.api} />{health?.api ? "işləyir" : "əlçatan deyil"}</dd>
           <dt>Ollama</dt><dd><Dot ok={health?.ollama} />{health?.ollama ? "işləyir" : "işləmir"}</dd>
           <dt>Model</dt><dd><Dot ok={health?.model_available} />{s?.model_name ?? health?.model ?? "—"}</dd>
-          <dt>Səsvermə sayı (k)</dt><dd>{s?.votes_k ?? "—"}</dd>
         </dl>
       </section>
     </div>

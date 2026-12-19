@@ -9,8 +9,8 @@ assert.equal(fmtDate("2026-12-05"), "05.12.2026");
 assert.equal(fmtDate("2026-12-05T09:07:00"), "05.12.2026");
 assert.equal(fmtLongDate(new Date(2026, 11, 19)), "19 dekabr 2026, şənbə");
 
-const fin = { id: 1, name: "Maliyyə", color: "#000" };
-const hr = { id: 2, name: "Kadrlar", color: "#111" };
+const fin = { id: 1, name: "Maliyyə departamenti", color: "#000" };
+const hr = { id: 2, name: "İnsan resursları şöbəsi", color: "#111" };
 assert.equal(currentDept({ assignment: { department: hr }, decision: { department: fin } }), hr);
 assert.equal(currentDept({ assignment: null, decision: { department: fin } }), fin);
 assert.equal(currentDept({ assignment: null, decision: null }), null);
@@ -31,8 +31,9 @@ await api.approve(7, { department_id: 3, executor_id: null, derkenar_text: "Bax�
 assert.equal(calls.at(-1).init.method, "POST");
 assert.deepStrictEqual(JSON.parse(calls.at(-1).init.body), { department_id: 3, executor_id: null, derkenar_text: "Baxın" });
 
-await api.saveSettings(90);
-assert.equal(calls.at(-1).init.method, "PUT");
+globalThis.fetch = reply(200, { model_name: "router v1" });
+assert.deepStrictEqual(await api.settings(), { model_name: "router v1" });
+assert.equal(calls.at(-1).init.method, undefined);
 
 globalThis.fetch = reply(401, { detail: "İstifadəçi adı və ya şifrə yanlışdır" });
 await assert.rejects(api.login("admin", "x"), (e) => e instanceof ApiError && e.status === 401 && e.message === "İstifadəçi adı və ya şifrə yanlışdır");
