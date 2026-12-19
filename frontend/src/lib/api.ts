@@ -225,7 +225,7 @@ export async function askChatbot(question: string, signal?: AbortSignal): Promis
     let msg = CHAT_OFFLINE;
     try {
       const j = await r.json();
-      if (typeof j.detail === "string") msg = j.detail;
+      if (typeof j.detail === "string" && r.status !== 404) msg = j.detail;
     } catch {}
     throw new Error(msg);
   }
