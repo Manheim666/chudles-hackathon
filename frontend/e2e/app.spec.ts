@@ -84,7 +84,7 @@ test("clerk sends a waiting letter to a department and takes it back", async ({ 
     .find((d: { status: string; decision: unknown }) => d.status === "pending_review" && d.decision);
   await login(page, "umumi", "umumi123");
   await page.goto(`/documents/${waiting.id}`);
-  const send = page.getByRole("button", { name: /şöbəsinə göndər/ });
+  const send = page.getByRole("button", { name: /^Göndər:/ });
   await expect(send).toBeEnabled();
   await send.click();
   await expect.poll(async () => (await (await request.get(`${API}/documents/${waiting.id}`)).json()).status).toBe("sent");

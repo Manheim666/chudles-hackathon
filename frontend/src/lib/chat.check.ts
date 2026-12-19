@@ -1,7 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
 import assert from "node:assert";
-import { API, CHAT_OFFLINE, askChatbot } from "./api.ts";
+import { API, CHAT_OFFLINE, CHAT_TIMEOUT_MS, askChatbot } from "./api.ts";
 
 const calls = [];
 const reply = (status, body) => async (url, init) => {
@@ -38,5 +38,7 @@ await assert.rejects(askChatbot("sual"), (e) => e.message === CHAT_OFFLINE);
 const ctl = new AbortController();
 globalThis.fetch = async (_url, init) => { ctl.abort(); init.signal.throwIfAborted(); };
 await assert.rejects(askChatbot("sual", ctl.signal), (e) => e.name === "AbortError");
+
+assert.equal(CHAT_TIMEOUT_MS, 150_000);
 
 console.log("chat checks ok");

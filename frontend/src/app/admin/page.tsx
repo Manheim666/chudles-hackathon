@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Glide } from "@/components/Glide";
 import { Icon } from "@/components/Icon";
 import { useShell } from "@/components/Shell";
+import { ListSkeleton } from "@/components/Skeleton";
 import { api, fmtDate, fmtClock, type AppSettings, type Department, type ExecutorIn, type LogEvent, type Stats, type User } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { readSession, roleLabel, subscribeSession, type Role } from "@/lib/session";
@@ -125,12 +126,12 @@ function DepartmentsTab() {
   return (
     <>
       <div className="toolbar">
-        <button className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>+ Yeni şöbə</button>
+        <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="grid" size={16} />Yeni şöbə</button>
       </div>
       <section className="card">
         <div className="table-wrap">
           <table className="tbl">
-            <thead><tr><th scope="col">Şöbə</th><th scope="col">Rəhbər</th><th scope="col">İcraçılar</th><th scope="col">30 gün</th><th scope="col">Aktiv</th><th scope="col"><span className="sr-only">Əməliyyat</span></th></tr></thead>
+            <thead><tr><th scope="col" style={{ width: "28%" }}>Şöbə</th><th scope="col" style={{ width: "18%" }}>Rəhbər</th><th scope="col">İcraçılar</th><th scope="col" className="col-num">30 gün</th><th scope="col" className="col-check">Aktiv</th><th scope="col" className="col-act"><span className="sr-only">Əməliyyat</span></th></tr></thead>
             <tbody>
               {depts?.map((d) => (
                 <tr key={d.id} style={{ cursor: "pointer", opacity: d.is_active ? 1 : 0.55 }} onClick={() => setEditing(d)}>
@@ -140,18 +141,18 @@ function DepartmentsTab() {
                       {d.name}
                     </span>
                   </td>
-                  <td>{d.head || "—"}</td>
-                  <td className="muted">{d.executors.map((e) => e.name).join(", ") || "—"}</td>
-                  <td style={{ fontVariantNumeric: "tabular-nums" }}>{d.month_count}</td>
-                  <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={d.is_active} onChange={() => toggle(d)} aria-label={`${d.name} aktivdir`} /></td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(d); }}>Redaktə</button></td>
+                  <td data-label="Rəhbər">{d.head || "—"}</td>
+                  <td data-label="İcraçılar" className="muted">{d.executors.map((e) => e.name).join(", ") || "—"}</td>
+                  <td data-label="30 gün" className="col-num">{d.month_count}</td>
+                  <td data-label="Aktiv" className="col-check" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={d.is_active} onChange={() => toggle(d)} aria-label={`${d.name} aktivdir`} /></td>
+                  <td className="col-act"><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(d); }}>Redaktə</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {depts?.length === 0 && <div className="empty">Şöbə yoxdur.</div>}
-        {!depts && <div className="empty">Yüklənir…</div>}
+        {depts?.length === 0 && <div className="empty"><strong>Şöbə yoxdur</strong>Yeni şöbə əlavə edin.</div>}
+        {!depts && <ListSkeleton label="Şöbələr yüklənir…" />}
       </section>
       {editing && (
         <DepartmentEditor
@@ -269,28 +270,28 @@ function UsersTab() {
   return (
     <>
       <div className="toolbar">
-        <button className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>+ Yeni istifadəçi</button>
+        <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="users" size={16} />Yeni istifadəçi</button>
       </div>
       {failed && <div className="warn-box" role="alert">{failed}</div>}
       <section className="card">
         <div className="table-wrap">
           <table className="tbl">
-            <thead><tr><th scope="col">İstifadəçi adı</th><th scope="col">Ad</th><th scope="col">Rol</th><th scope="col">Şöbə</th><th scope="col">Aktiv</th><th scope="col"><span className="sr-only">Əməliyyat</span></th></tr></thead>
+            <thead><tr><th scope="col" style={{ width: "18%" }}>İstifadəçi adı</th><th scope="col" style={{ width: "22%" }}>Ad</th><th scope="col" style={{ width: "14%" }}>Rol</th><th scope="col">Şöbə</th><th scope="col" className="col-check">Aktiv</th><th scope="col" className="col-act"><span className="sr-only">Əməliyyat</span></th></tr></thead>
             <tbody>
               {users?.map((u) => (
                 <tr key={u.id} style={{ cursor: "pointer", opacity: u.is_active ? 1 : 0.55 }} onClick={() => setEditing(u)}>
                   <td><b>{u.username}</b>{u.username === me && <span className="muted"> (siz)</span>}</td>
-                  <td>{u.name}</td>
-                  <td>{roleLabel(u.role)}</td>
-                  <td className="muted">{u.unit || "—"}</td>
-                  <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={u.is_active} disabled={u.username === me} onChange={() => toggle(u)} aria-label={`${u.username} aktivdir`} /></td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(u); }}>Redaktə</button></td>
+                  <td data-label="Ad">{u.name}</td>
+                  <td data-label="Rol">{roleLabel(u.role)}</td>
+                  <td data-label="Şöbə" className="muted">{u.unit || "—"}</td>
+                  <td data-label="Aktiv" className="col-check" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="cbx" checked={u.is_active} disabled={u.username === me} onChange={() => toggle(u)} aria-label={`${u.username} aktivdir`} /></td>
+                  <td className="col-act"><button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setEditing(u); }}>Redaktə</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {!users && <div className="empty">Yüklənir…</div>}
+        {!users && <ListSkeleton label="İstifadəçilər yüklənir…" />}
       </section>
       {editing && (
         <UserEditor
@@ -419,9 +420,9 @@ function LogTab() {
     <section className="card">
       <div className="log-filters">
         <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Jurnalda axtar: nömrə, istifadəçi, mətn…" aria-label="Jurnalda axtar" style={{ flex: "1 1 240px", maxWidth: 360 }} />
-        <div className="chips" role="group" aria-label="Dövr">
-          {PERIODS.map(([k, label]) => <button key={k} className={`chip${period === k ? " on" : ""}`} aria-pressed={period === k} onClick={() => setPeriod(k)}>{label}</button>)}
-        </div>
+        <Glide active={period} className="seg" role="group" aria-label="Dövr">
+          {PERIODS.map(([k, label]) => <button key={k} className={period === k ? "on" : ""} aria-pressed={period === k} onClick={() => setPeriod(k)} data-glide-on={period === k || undefined}>{label}</button>)}
+        </Glide>
         <select className="input" value={actor} onChange={(e) => { setActor(e.target.value); setPage(0); }} aria-label="İcra edən">
           <option value="">Hamı</option>
           {actors.map((a) => <option key={a} value={a}>{a}</option>)}
@@ -436,9 +437,9 @@ function LogTab() {
             {pageRows.map((r) => (
               <tr key={r.id} style={{ cursor: "default" }}>
                 <td className="muted" style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{fmtDate(r.time)} {fmtClock(r.time)}</td>
-                <td>{r.actor === "AI" ? <span className="status"><Icon name="spark" size={14} />AI</span> : r.actor}</td>
+                <td data-label="İcra edən">{r.actor === "AI" ? <span className="status"><Icon name="spark" size={14} />AI</span> : r.actor}</td>
                 <td>{r.text}</td>
-                <td><Link href={`/documents/${r.document_id}`} className="trunc" style={{ display: "block", maxWidth: 320 }} title={r.title ?? ""}>{r.intake_number} · {r.title ?? "Adsız"}</Link></td>
+                <td data-label="Sənəd"><Link href={`/documents/${r.document_id}`} className="trunc log-doc" title={r.title ?? ""}>{r.intake_number} · {r.title ?? "Adsız"}</Link></td>
               </tr>
             ))}
           </tbody>
@@ -457,7 +458,7 @@ function LogTab() {
           </button>
         </nav>
       )}
-      {!rows && <div className="empty">Yüklənir…</div>}
+      {!rows && <ListSkeleton label="Jurnal yüklənir…" />}
     </section>
   );
 }
