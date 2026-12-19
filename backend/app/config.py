@@ -1,5 +1,6 @@
 """Runtime configuration. Everything tunable lives here, read from env / .env."""
 import os
+import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,6 +34,8 @@ class Settings:
     imap_password: str = os.getenv("IMAP_PASSWORD", "")
     imap_folder: str = os.getenv("IMAP_FOLDER", "INBOX")
     imap_limit: int = int(os.getenv("IMAP_LIMIT", "20"))
+    jwt_secret: str = os.getenv("JWT_SECRET") or secrets.token_hex(32)
+    jwt_ttl_minutes: int = int(os.getenv("JWT_TTL_MINUTES", "480"))
     cors_origins: list[str] = field(default_factory=lambda: _list(os.getenv("CORS_ORIGINS", "http://localhost:3000")))
 
 

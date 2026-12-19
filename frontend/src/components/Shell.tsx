@@ -64,6 +64,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (session === null && !open) router.replace("/login");
   }, [session, open, router]);
 
+  useEffect(() => {
+    if (!session) return;
+    const t = setTimeout(() => saveSession(null), Math.min(session.exp * 1000 - Date.now(), 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [session]);
+
   const refreshStats = useCallback(() => { api.stats().then(setStats).catch(() => {}); }, []);
 
   const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), []);

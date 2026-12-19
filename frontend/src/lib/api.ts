@@ -1,3 +1,5 @@
+import type { Session } from "./session";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export const WS_URL = API.replace(/^http/, "ws") + "/ws";
 
@@ -109,6 +111,7 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
+  login: (username: string, password: string) => req<Session>("/auth/login", json({ username, password })),
   documents: (params: Record<string, string | undefined>) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);

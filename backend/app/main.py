@@ -10,7 +10,7 @@ from .ai import pipeline
 from .config import settings
 from .db import SessionLocal
 from .models import Document
-from .routers import admin, documents
+from .routers import admin, auth, documents
 from .seed import seed
 from .ws import hub
 
@@ -41,6 +41,7 @@ app.add_middleware(
 )
 app.include_router(documents.router)
 app.include_router(admin.router)
+app.include_router(auth.router)
 
 
 @app.websocket("/ws")

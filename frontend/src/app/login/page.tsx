@@ -2,27 +2,30 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogoMark } from "@/components/Logo";
-import { login, saveSession } from "@/lib/session";
+import { api } from "@/lib/api";
+import { saveSession } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
       setError("İstifadəçi adını və şifrəni yazın");
       return;
     }
-    const session = login(username, password);
-    if (!session) {
-      setError("İstifadəçi adı və ya şifrə yanlışdır");
-      return;
+    setBusy(true);
+    try {
+      saveSession(await api.login(username, password));
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Serverə qoşulmaq olmadı");
+      setBusy(false);
     }
-    saveSession(session);
-    router.replace("/");
   };
 
   return (
@@ -49,7 +52,7 @@ export default function LoginPage() {
         </label>
         {error && <span className="st-err" role="alert">{error}</span>}
 
-        <button className="btn btn-primary btn-block" type="submit">Daxil ol</button>
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>Daxil ol</button>
       </form>
     </div>
   );
