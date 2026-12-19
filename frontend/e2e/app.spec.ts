@@ -54,6 +54,17 @@ test("admin opens the analysis tab with real numbers", async ({ page }) => {
   await expect(page.getByText("Daxil olan")).toBeVisible();
   await expect(page.getByText("Son tarixi keçən və yaxınlaşan")).toBeVisible();
   await expect(page.getByText("Statistika serverdən gəlmədi")).toHaveCount(0);
+
+  const firstDay = page.locator(".daybar").first();
+  await firstDay.hover();
+  await expect(page.getByRole("tooltip")).toContainText("AI");
+  await page.getByRole("button", { name: "Cədvəl" }).click();
+  await expect(page.getByRole("columnheader", { name: "Cəmi" })).toBeVisible();
+  await page.getByRole("button", { name: "Qrafik" }).click();
+  await expect(page.locator(".daybar").first()).toBeVisible();
+
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/admin#analytics$/);
 });
 
 test("pasted letter is queued and lands in review when the model is down", async ({ page, request }) => {

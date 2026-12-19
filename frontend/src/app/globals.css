@@ -649,6 +649,30 @@ details.history[open] { padding-bottom: 14px; }
 .opt-bar { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 0 3px 3px 0; opacity: 0.85; }
 .kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .kpis-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.side-foot { flex-wrap: wrap; row-gap: 8px; }
-.side-foot .side-user { flex: 1 1 calc(100% - 42px); }
-.side-foot .icon-btn:first-of-type { margin-left: auto; }
+@media (min-width: 861px) {
+  .side-foot { flex-wrap: wrap; row-gap: 8px; }
+  .side-foot .side-user { flex: 1 1 calc(100% - 42px); }
+  .side-foot .icon-btn:first-of-type { margin-left: auto; }
+}
+@media (max-width: 600px) {
+  .toolbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .toolbar .seg button { flex: none; }
+  .kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .side { gap: 4px; padding: 10px; }
+  .sidenav a { padding: 0 8px; }
+}
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.daybar { position: relative; outline: none; }
+.daybar:focus-visible .daybar-stack { box-shadow: 0 0 0 2px var(--primary); }
+.daybar-stack { gap: 2px; background: var(--surface); }
+.daybar-stack span { min-height: 0; }
+.daybar-stack span[style*="flex: 0"] { display: none; }
+.day-tip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font-size: 12px; color: var(--ink-2); white-space: nowrap; pointer-events: none; }
+.day-tip b { color: var(--ink); }
+.day-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.day-tip i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+.day-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.day-table th { text-align: left; font-weight: 600; color: var(--ink-3); font-size: 12px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.day-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.daybar:nth-child(-n+2) .day-tip { left: 0; transform: none; }
+.daybar:nth-last-child(-n+2) .day-tip { left: auto; right: 0; transform: none; }

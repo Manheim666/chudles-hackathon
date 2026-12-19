@@ -491,6 +491,8 @@ function AnalyticsTab() {
   useEffect(() => { api.departments().then(setDepts).catch(() => {}); }, []);
 
   const pct = (x: number | null | undefined) => (x === null || x === undefined ? "—" : `${Math.round(x * 100)}%`);
+  const [asTable, setAsTable] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
   const dayMax = Math.max(1, ...(stats?.by_day ?? []).map((b) => (b.ai ?? 0) + (b.human ?? 0) + (b.open ?? 0)));
   const deptMax = Math.max(1, ...depts.map((d) => d.month_count));
 
@@ -509,26 +511,52 @@ function AnalyticsTab() {
         <div className="kpi kpi-ok"><span className="kpi-label">Avtomatik pay</span><span className="kpi-value">{pct(stats?.auto_share)}</span><span className="kpi-sub">yoxlamasız göndərilən</span></div>
         <div className="kpi kpi-warn"><span className="kpi-label">Yoxlamaya düşən</span><span className="kpi-value">{pct(stats?.auto_share === null || stats?.auto_share === undefined ? null : 1 - stats.auto_share)}</span><span className="kpi-sub">kargüzarın baxdığı pay</span></div>
         <div className="kpi"><span className="kpi-label">AI dəqiqliyi</span><span className="kpi-value">{pct(stats?.human_accuracy)}</span><span className="kpi-sub">kargüzarın təsdiqinə görə</span></div>
-        <div className="kpi"><span className="kpi-label">Orta emal vaxtı</span><span className="kpi-value">{stats?.avg_latency_ms ? `${(stats.avg_latency_ms / 1000).toFixed(1)} s` : "—"}</span><span className="kpi-sub">bir sənəd üçün</span></div>
+        <div className="kpi"><span className="kpi-label">Orta emal vaxtı</span><span className="kpi-value">{stats?.avg_latency_ms ? `${(stats.avg_latency_ms / 1000).toFixed(1)} s` : "—"}</span><span className="kpi-sub">{stats?.avg_latency_ms ? "bir sənəd üçün" : "AI hələ sənəd emal etməyib"}</span></div>
       </div>
 
       <div className="admin-grid">
         <section className="card admin-card">
-          <div className="label">Gündəlik axın</div>
-          <div className="legend"><span><i style={{ background: "var(--success)" }} />AI göndərib</span><span><i style={{ background: "var(--primary)" }} />İnsan göndərib</span><span><i style={{ background: "var(--surface-3)" }} />Açıq</span></div>
-          <div className="daybars">
-            {(stats?.by_day ?? []).map((b) => (
-              <div key={b.date} className="daybar" title={`${fmtDate(b.date)}: AI ${b.ai ?? 0}, insan ${b.human ?? 0}, açıq ${b.open ?? 0}`}>
-                <div className="daybar-stack" style={{ height: `${(((b.ai ?? 0) + (b.human ?? 0) + (b.open ?? 0)) / dayMax) * 100}%` }}>
-                  <span style={{ flex: b.open ?? 0, background: "var(--surface-3)" }} />
-                  <span style={{ flex: b.human ?? 0, background: "var(--primary)" }} />
-                  <span style={{ flex: b.ai ?? 0, background: "var(--success)" }} />
-                </div>
-                <span className="daybar-x">{b.date.slice(8)}</span>
-              </div>
-            ))}
-            {stats && stats.by_day.length === 0 && <span className="muted">Bu dövrdə sənəd yoxdur.</span>}
+          <div className="chart-head">
+            <div className="label">Gündəlik axın</div>
+            <button className="link-btn" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>{asTable ? "Qrafik" : "Cədvəl"}</button>
           </div>
+          <div className="legend"><span><i style={{ background: "var(--success)" }} />AI göndərib</span><span><i style={{ background: "var(--primary)" }} />İnsan göndərib</span><span><i style={{ background: "var(--surface-3)" }} />Açıq</span></div>
+          {stats && stats.by_day.length === 0 ? <span className="muted">Bu dövrdə sənəd yoxdur.</span> : asTable ? (
+            <table className="day-table">
+              <thead><tr><th>Tarix</th><th>AI</th><th>İnsan</th><th>Açıq</th><th>Cəmi</th></tr></thead>
+              <tbody>
+                {(stats?.by_day ?? []).map((b) => (
+                  <tr key={b.date}><td>{fmtDate(b.date)}</td><td>{b.ai ?? 0}</td><td>{b.human ?? 0}</td><td>{b.open ?? 0}</td><td><b>{(b.ai ?? 0) + (b.human ?? 0) + (b.open ?? 0)}</b></td></tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="daybars" onMouseLeave={() => setHover(null)}>
+              {(stats?.by_day ?? []).map((b) => {
+                const total = (b.ai ?? 0) + (b.human ?? 0) + (b.open ?? 0);
+                const label = `${fmtDate(b.date)}: AI ${b.ai ?? 0}, insan ${b.human ?? 0}, açıq ${b.open ?? 0}, cəmi ${total}`;
+                return (
+                  <div key={b.date} className="daybar" tabIndex={0} aria-label={label}
+                    onMouseEnter={() => setHover(b.date)} onFocus={() => setHover(b.date)} onBlur={() => setHover(null)}>
+                    {hover === b.date && (
+                      <div className="day-tip" role="tooltip">
+                        <b>{fmtDate(b.date)} · {total}</b>
+                        <span><i style={{ background: "var(--success)" }} />AI {b.ai ?? 0}</span>
+                        <span><i style={{ background: "var(--primary)" }} />İnsan {b.human ?? 0}</span>
+                        <span><i style={{ background: "var(--surface-3)" }} />Açıq {b.open ?? 0}</span>
+                      </div>
+                    )}
+                    <div className="daybar-stack" style={{ height: `${(total / dayMax) * 100}%` }}>
+                      <span style={{ flex: b.open ?? 0, background: "var(--surface-3)" }} />
+                      <span style={{ flex: b.human ?? 0, background: "var(--primary)" }} />
+                      <span style={{ flex: b.ai ?? 0, background: "var(--success)" }} />
+                    </div>
+                    <span className="daybar-x">{b.date.slice(8)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         <section className="card admin-card">

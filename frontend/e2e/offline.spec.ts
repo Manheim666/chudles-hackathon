@@ -35,7 +35,7 @@ test.describe("API unreachable: every page explains itself", () => {
     await apiDown(page);
     await page.goto("/documents/1");
     await expect(page.getByText("Sənəd açılmadı")).toBeVisible();
-    await expect(page.getByText(OFFLINE).first()).toBeVisible();
+    await expect(page.getByText(OFFLINE)).toHaveCount(1);
   });
 
   test("admin settings", async ({ page }) => {

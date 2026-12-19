@@ -5,7 +5,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { DocView, type QueueInfo } from "@/components/DocView";
 import { Icon } from "@/components/Icon";
 import { useShell } from "@/components/Shell";
-import { api, type Department, type Doc } from "@/lib/api";
+import { api, ApiError, type Department, type Doc } from "@/lib/api";
 import { useLive } from "@/lib/live";
 
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +21,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let warned = false;
     const load = () => api.departments().then(setDepartments).catch((e) => {
-      if (!warned) notify({ kind: "warn", title: "Şöbələr yüklənmədi", text: `${(e as Error).message}. Yenidən cəhd edilir…` });
+      if (!warned && !(e instanceof ApiError && e.status === 0)) notify({ kind: "warn", title: "Şöbələr yüklənmədi", text: `${(e as Error).message} Yenidən cəhd edilir…` });
       warned = true;
       timer = setTimeout(load, 3000);
     });
