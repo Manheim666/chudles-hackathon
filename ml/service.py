@@ -10,13 +10,14 @@ sys.path.insert(0, str(ML))
 sys.path.insert(0, str(ML / "train"))
 sys.path.insert(0, str(ML / "chat"))
 from compare import normalize
-from rag import answer as chat_answer, build_index
+from rag import answer as chat_answer, build_index, warm_up
 from router import OLLAMA, departments, route
 
 BUNDLE_PATH = Path(os.getenv("ROUTER_BUNDLE", ML / "models" / "router.joblib"))
 NAMES = {code: name for code, name, _ in departments()}
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gemma4:e4b")
 CHAT_DOCS = [Path(p) for p in os.getenv("CHAT_DOCS", "").split(os.pathsep) if p]
+CHAT_CACHE = Path(os.getenv("CHAT_INDEX_CACHE", CHAT_DOCS[0].parent / "index_cache.json")) if CHAT_DOCS else None
 CHAT_DOWN = "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın."
 
 app = FastAPI(title="Chudles ML service")
@@ -37,13 +38,22 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
 
 
+index_lock = threading.Lock()
+
+
 @functools.cache
 def chat_index():
-    return build_index(CHAT_DOCS)
+    return build_index(CHAT_DOCS, CHAT_CACHE)
+
+
+def prepare_chat():
+    with index_lock:
+        chat_index()
+    warm_up(CHAT_MODEL)
 
 
 if CHAT_DOCS:
-    threading.Thread(target=chat_index, daemon=True).start()
+    threading.Thread(target=prepare_chat, daemon=True).start()
 
 
 @app.post("/chat")
@@ -51,7 +61,9 @@ def chat(request: ChatRequest):
     if not CHAT_DOCS:
         raise HTTPException(503, CHAT_DOWN)
     try:
-        result = chat_answer(chat_index(), request.question.strip(), CHAT_MODEL)
+        with index_lock:
+            index = chat_index()
+        result = chat_answer(index, request.question.strip(), CHAT_MODEL)
     except OSError:
         raise HTTPException(503, CHAT_DOWN)
     return {"answer": result["answer"], "found": result["found"], "sources": result["sources"], "model": CHAT_MODEL}
