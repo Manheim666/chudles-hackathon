@@ -17,8 +17,3 @@ uploads/
 .credentials.json
 *.token
 .anthropic*
-
-backend/data/
-frontend/.next/
-frontend/tsconfig.tsbuildinfo
-graphify-out/
