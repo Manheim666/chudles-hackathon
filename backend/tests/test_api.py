@@ -468,6 +468,15 @@ def test_chat(c: TestClient):
     print("ok  chat: answer, not found, 422 for empty/too long, 503 when ML fails, CORS, 429 after 20 a minute")
 
 
+def test_cors_allows_local_frontend_on_any_port(c: TestClient):
+    preflight = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization"}
+    for origin in ("http://localhost:3300", "http://127.0.0.1:3000"):
+        r = c.options("/documents", headers={"Origin": origin, **preflight})
+        assert r.status_code == 200 and r.headers["access-control-allow-origin"] == origin
+    assert c.options("/documents", headers={"Origin": "http://evil.example", **preflight}).status_code == 400
+    print("ok  cors: local frontend on any port, other sites refused")
+
+
 def main():
     with TestClient(app) as c:
         for name, fn in list(globals().items()):
