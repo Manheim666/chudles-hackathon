@@ -11,7 +11,7 @@ from ..config import settings
 router = APIRouter(tags=["chat"])
 
 QUESTIONS_PER_MINUTE = 20
-CHAT_TIMEOUT_S = 150
+CHAT_TIMEOUT_S = 30
 _asked_at: dict[str, deque[float]] = defaultdict(deque)
 
 

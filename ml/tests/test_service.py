@@ -74,6 +74,14 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn("Çatbot", response.json()["detail"])
 
+    def test_chat_says_it_is_preparing_while_the_index_builds(self):
+        import service
+        service.CHAT_DOCS = [Path("docs")]
+        service.INDEX_WAIT_S = 0
+        with service.index_lock:
+            response = self.client.post("/chat", json={"question": "Kitabxana saat neçədə açılır?"})
+        self.assertEqual((response.status_code, response.json()["detail"]), (503, service.CHAT_WARMING))
+
     def test_health(self):
         self.assertEqual(self.client.get("/health").json()["status"], "ok")
 

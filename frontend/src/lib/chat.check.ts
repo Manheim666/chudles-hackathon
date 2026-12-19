@@ -39,6 +39,6 @@ const ctl = new AbortController();
 globalThis.fetch = async (_url, init) => { ctl.abort(); init.signal.throwIfAborted(); };
 await assert.rejects(askChatbot("sual", ctl.signal), (e) => e.name === "AbortError");
 
-assert.equal(CHAT_TIMEOUT_MS, 150_000);
+assert.equal(CHAT_TIMEOUT_MS, 35_000);
 
 console.log("chat checks ok");
