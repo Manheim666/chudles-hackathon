@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Glide } from "@/components/Glide";
 import { Icon } from "@/components/Icon";
 import { useShell } from "@/components/Shell";
 import { api, fmtDate, fmtClock, type AppSettings, type Department, type LogEvent, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
+import { readSession, subscribeSession } from "@/lib/session";
 import { countdown, deptIcon, ink, tint } from "@/lib/ui";
 
 type Tab = "settings" | "departments" | "log" | "analytics";
@@ -13,6 +14,14 @@ const TABS: [Tab, string][] = [["settings", "Tənzimləmələr"], ["departments"
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("settings");
+  const session = useSyncExternalStore(subscribeSession, readSession, () => null);
+  if (session?.role !== "admin") {
+    return (
+      <div className="page">
+        <div className="card empty" role="alert"><strong>Bu səhifə yalnız admin üçündür</strong>Kargüzar hesabı ilə admin panelinə daxil olmaq olmaz.</div>
+      </div>
+    );
+  }
   return (
     <div className="page">
       <header className="page-head">
