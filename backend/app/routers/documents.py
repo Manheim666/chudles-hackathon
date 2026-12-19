@@ -1,0 +1,274 @@
+import asyncio
+import imaplib
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from ..ai import pipeline, prompts
+from ..ai.ollama_client import AIUnavailable, chat
+from .. import mail
+from ..config import settings
+from ..db import get_db
+from ..models import Assignment, Correction, Department, Document, Executor
+from ..services import add_event, next_intake_number, serialize_document
+from ..ws import hub
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx", ".txt", ".eml"}
+SOURCES = {"email", "scanner", "eds", "upload", "phone"}
+
+
+def _get(db: Session, doc_id: int) -> Document:
+    doc = db.get(Document, doc_id)
+    if not doc:
+        raise HTTPException(404, "Sənəd tapılmadı")
+    return doc
+
+
+@router.post("")
+async def upload(
+    file: UploadFile | None = File(None),
+    text: str | None = Form(None),
+    source: str = Form("upload"),
+    db: Session = Depends(get_db),
+):
+    if not file and not (text and text.strip()):
+        raise HTTPException(400, "Fayl və ya mətn göndərin")
+    if file and Path(file.filename or "").suffix.lower() not in ALLOWED:
+        raise HTTPException(400, f"Dəstəklənməyən fayl növü: {Path(file.filename or '').suffix.lower() or 'naməlum'}")
+    doc = await _intake(db, source=source if source in SOURCES else "upload",
+                        filename=file.filename if file else None, data=await file.read() if file else None,
+                        text=text)
+    return {"id": doc.id, "intake_number": doc.intake_number}
+
+
+async def _intake(db: Session, *, source: str, filename: str | None = None, data: bytes | None = None,
+                  text: str | None = None, title: str | None = None, note: str | None = None) -> Document:
+    """Store one incoming document, announce it and queue it for the AI. Shared by upload and e-mail."""
+    doc = Document(intake_number=next_intake_number(db), source=source, status="processing", processing_step="queued")
+    if data is not None:
+        ext = Path(filename or "").suffix.lower()
+        dest = settings.upload_dir / f"{uuid.uuid4().hex}{ext}"
+        dest.write_bytes(data)
+        doc.file_path = str(dest)
+        doc.original_filename = filename
+        doc.title = title or Path(filename or "sənəd").stem
+    else:
+        doc.text = text.strip()
+        first = title or doc.text.splitlines()[0]
+        doc.title = first if len(first) <= 70 else first[:70].rsplit(" ", 1)[0] + "…"
+    db.add(doc)
+    db.flush()
+    add_event(db, doc.id, "Sistem", f"Sənəd qəbul edildi ({doc.source})")
+    if note:
+        add_event(db, doc.id, "Sistem", note.replace("\n", " · "))
+    db.commit()
+    db.refresh(doc)
+    await hub.broadcast({"type": "document_received", "document": serialize_document(doc, db)})
+    pipeline.enqueue(doc.id)
+    return doc
+
+
+@router.post("/fetch-email")
+async def fetch_email(db: Session = Depends(get_db)):
+    """Turn every unread message in the mailbox into documents, then mark those messages read."""
+    if not mail.configured():
+        raise HTTPException(400, "E-poçt qoşulmayıb: backend/.env faylında IMAP ayarlarını doldurun")
+    try:
+        messages = await asyncio.to_thread(mail.fetch_unseen)
+    except (imaplib.IMAP4.error, OSError) as e:
+        raise HTTPException(502, f"Poçt qutusuna qoşulmaq alınmadı: {e}")
+    ids, skipped = [], 0
+    for _, raw in messages:
+        subject, header, parts = mail.split_message(raw, ALLOWED - {".eml"})
+        skipped += not parts
+        for p in parts:
+            doc = await _intake(db, source="email", filename=p.filename, data=p.data, text=p.text,
+                                title=(subject or None) if p.text else None, note=header)
+            ids.append(doc.id)
+    try:
+        await asyncio.to_thread(mail.mark_seen, [uid for uid, _ in messages])
+    except (imaplib.IMAP4.error, OSError) as e:
+        # shortcut: documents are already created, so these messages will be fetched again next time; add Message-ID dedup if this happens in practice
+        raise HTTPException(502, f"Sənədlər əlavə olundu, amma məktublar oxunmuş işarələnmədi: {e}")
+    return {"messages": len(messages), "documents": len(ids), "skipped": skipped}
+
+
+@router.get("")
+def list_documents(
+    tab: str = "all",
+    department: str | None = None,
+    urgency: str | None = None,
+    status: str | None = None,
+    doc_type: str | None = None,
+    sender_contains: str | None = None,
+    q: str | None = None,
+    limit: int = 200,
+    db: Session = Depends(get_db),
+):
+    stmt = select(Document).order_by(Document.received_at.desc()).limit(limit)
+    if tab == "review":
+        stmt = stmt.where(Document.status.in_(["pending_review", "processing"]))
+    elif tab == "done":
+        stmt = stmt.where(Document.status.in_(["routed", "sent"]))
+    if status:
+        stmt = stmt.where(Document.status == status)
+    if urgency:
+        stmt = stmt.where(Document.urgency == urgency)
+    if doc_type:
+        stmt = stmt.where(Document.doc_type == doc_type)
+    if sender_contains:
+        stmt = stmt.where(Document.sender.ilike(f"%{sender_contains}%"))
+    if q:
+        like = f"%{q}%"
+        stmt = stmt.where(or_(Document.title.ilike(like), Document.sender.ilike(like), Document.text.ilike(like),
+                              Document.intake_number.ilike(like)))
+    docs = list(db.scalars(stmt))
+    out = [serialize_document(d, db) for d in docs]
+    if department:
+        def dept_of(o):
+            if o["assignment"]:
+                return o["assignment"]["department"]["name"]
+            return o["decision"]["department"]["name"] if o["decision"] and o["decision"]["department"] else None
+        out = [o for o in out if dept_of(o) == department]
+    return out
+
+
+@router.get("/{doc_id}")
+def get_document(doc_id: int, db: Session = Depends(get_db)):
+    return serialize_document(_get(db, doc_id), db, full=True)
+
+
+@router.get("/{doc_id}/file")
+def get_file(doc_id: int, db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    if not doc.file_path or not Path(doc.file_path).exists():
+        raise HTTPException(404, "Fayl yoxdur")
+    # inline, so the document page can show PDFs and images in place; the browser still offers to save.
+    return FileResponse(doc.file_path, filename=doc.original_filename or Path(doc.file_path).name,
+                        content_disposition_type="inline")
+
+
+class ApproveIn(BaseModel):
+    department_id: int
+    executor_id: int | None = None
+    derkenar_text: str = ""
+    user: str = "Kargüzar"
+
+
+def _approve(db: Session, doc: Document, body: ApproveIn) -> None:
+    dept = db.get(Department, body.department_id)
+    if not dept:
+        raise HTTPException(400, "Şöbə tapılmadı")
+    if body.executor_id is not None:
+        ex = db.get(Executor, body.executor_id)
+        if not ex or ex.department_id != dept.id:
+            raise HTTPException(400, "İcraçı bu şöbəyə aid deyil")
+    suggested = doc.decision.suggested_department_id if doc.decision else None
+    if suggested != dept.id:
+        db.add(Correction(document_id=doc.id, from_department_id=suggested, to_department_id=dept.id,
+                          document_text=doc.text, user=body.user))
+        add_event(db, doc.id, body.user, f"Şöbə dəyişdirildi: {doc.decision.suggested_department.name if suggested else '—'} → {dept.name}")
+    if doc.assignment:
+        db.delete(doc.assignment)
+        db.flush()
+    db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=body.executor_id,
+                      derkenar_text=body.derkenar_text, decided_by="user"))
+    doc.status = "sent"
+    add_event(db, doc.id, body.user, f"Təsdiqləndi və {dept.name} şöbəsinə göndərildi")
+
+
+@router.post("/{doc_id}/approve")
+async def approve(doc_id: int, body: ApproveIn, db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    _approve(db, doc, body)
+    db.commit()
+    db.refresh(doc)
+    data = serialize_document(doc, db, full=True)
+    await hub.broadcast({"type": "document_updated", "document": serialize_document(doc, db)})
+    return data
+
+
+class BulkIn(BaseModel):
+    ids: list[int]
+    user: str = "Kargüzar"
+
+
+@router.post("/bulk-approve")
+async def bulk_approve(body: BulkIn, db: Session = Depends(get_db)):
+    done = []
+    for doc_id in body.ids:
+        doc = db.get(Document, doc_id)
+        if not doc or doc.status != "pending_review" or not doc.decision or not doc.decision.suggested_department:
+            continue
+        dept = doc.decision.suggested_department
+        ex = dept.executors[0] if dept.executors else None
+        _approve(db, doc, ApproveIn(department_id=dept.id, executor_id=ex.id if ex else None,
+                                    derkenar_text=doc.decision.derkenar_draft or "", user=body.user))
+        done.append(doc.id)
+    db.commit()
+    for doc_id in done:
+        await hub.broadcast({"type": "document_updated", "document": serialize_document(db.get(Document, doc_id), db)})
+    return {"approved": done}
+
+
+class ReopenIn(BaseModel):
+    user: str = "Kargüzar"
+
+
+@router.post("/{doc_id}/reopen")
+async def reopen(doc_id: int, body: ReopenIn, db: Session = Depends(get_db)):
+    """Undo a send: back to the review queue. Drops the correction that send created."""
+    doc = _get(db, doc_id)
+    if doc.assignment:
+        db.delete(doc.assignment)
+    db.execute(delete(Correction).where(Correction.document_id == doc.id))
+    doc.status = "pending_review"
+    add_event(db, doc.id, body.user, "Göndərmə geri alındı, yenidən yoxlamaya qaytarıldı")
+    db.commit()
+    db.refresh(doc)
+    await hub.broadcast({"type": "document_updated", "document": serialize_document(doc, db)})
+    return serialize_document(doc, db, full=True)
+
+
+@router.post("/{doc_id}/reprocess")
+async def reprocess(doc_id: int, db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    if doc.is_sample:
+        raise HTTPException(400, "Nümunə sənədlər yenidən emal olunmur")
+    doc.status, doc.processing_step, doc.error = "processing", "queued", None
+    add_event(db, doc.id, "Sistem", "Yenidən AI emalına göndərildi")
+    db.commit()
+    db.refresh(doc)
+    await hub.broadcast({"type": "document_updated", "document": serialize_document(doc, db)})
+    pipeline.enqueue(doc.id)
+    return {"ok": True}
+
+
+class DerkenarIn(BaseModel):
+    department_id: int
+    executor_id: int | None = None
+
+
+@router.post("/{doc_id}/derkenar")
+async def draft_derkenar(doc_id: int, body: DerkenarIn, db: Session = Depends(get_db)):
+    doc = _get(db, doc_id)
+    dept = db.get(Department, body.department_id)
+    if not dept:
+        raise HTTPException(400, "Şöbə tapılmadı")
+    ex = db.get(Executor, body.executor_id) if body.executor_id else None
+    try:
+        text = await chat(
+            prompts.derkenar_messages(doc.summary or doc.title or "", dept.name, ex.name if ex else dept.head,
+                                      doc.deadline.isoformat() if doc.deadline else None),
+            temperature=0.3, num_predict=200,
+        )
+    except AIUnavailable as e:
+        raise HTTPException(503, f"AI əlçatan deyil: {e}")
+    return {"derkenar_text": text.strip()}
