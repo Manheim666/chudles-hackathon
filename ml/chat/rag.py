@@ -84,7 +84,8 @@ def answer(index, question, model):
         threading.Thread(target=warm_up, args=(model,), daemon=True).start()
         return passage_answer(found)
     text = re.sub(r"<think>.*?</think>", "", reply["message"]["content"], flags=re.DOTALL).strip()
-    cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(found)})
+    markers = [n for group in re.findall(r"\[([\d,\s]+)\]", text) for n in re.findall(r"\d+", group)]
+    cited = sorted({int(n) for n in markers if 1 <= int(n) <= len(found)})
     return {"answer": text, "found": NOT_FOUND.rstrip(".") not in text,
             "sources": [source(n, found[n - 1]) for n in cited], "retrieved": [c["document"] for c in found]}
 

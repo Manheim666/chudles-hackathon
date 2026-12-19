@@ -64,6 +64,16 @@ class AnswerTest(unittest.TestCase):
         self.assertNotIn("num_ctx", payloads[-1]["options"])
         self.assertEqual(payloads[0]["options"], {"num_gpu": 0})
 
+    def test_grouped_markers_cite_every_source(self):
+        def fake_ollama(path, payload, timeout=600):
+            if path == "/api/embed":
+                return {"embeddings": [[1.0]]}
+            return {"message": {"content": "Aylıq 75 manat [1, 2]."}}
+        index = [dict(c, vector=[1.0]) for c in CHUNKS]
+        with mock.patch.object(rag, "ollama", fake_ollama):
+            result = rag.answer(index, "Yataqxana haqqı nə qədərdir?", "gemma4:e4b")
+        self.assertEqual([s["n"] for s in result["sources"]], [1, 2])
+
     def test_retrieve_keeps_the_closest_chunks(self):
         index = [dict(CHUNKS[0], vector=[1.0, 0.0]), dict(CHUNKS[1], vector=[0.0, 1.0]), dict(CHUNKS[0], document="c.docx", vector=[0.6, 0.8])]
         with mock.patch.object(rag, "embed", lambda texts: [[0.0, 1.0]]):
