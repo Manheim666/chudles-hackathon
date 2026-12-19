@@ -106,7 +106,7 @@ Shared files: before editing `docs/api-contract.md`, `taxonomy.yaml` or `docker-
 
 ## How Claude keeps up
 
-Before each prompt, a project hook runs `tools/team/updates.py`. It reads the Notion Activity log and Questions, so every Claude works from the same log the lead reads: teammates' notes, open questions for you, and the GitHub events copied there. Without Notion set up it falls back to GitHub. It shows what other people did since your last prompt: pushes with commit messages, PRs opened or merged, issues opened, closed, assigned or labelled, comments and reviews. If an update touches the files, API shapes or labels of your task, Claude tells you before coding. To see the last 30 events yourself:
+Before each prompt, a project hook runs `tools/team/updates.py`. It reads GitHub and the Notion Activity log separately and checks that they match: every GitHub event should also be a row in Notion. Teammates' notes and open questions come from Notion; anything on GitHub that Notion is missing is still shown and flagged. It shows what other people did since your last prompt: pushes with commit messages, PRs opened or merged, issues opened, closed, assigned or labelled, comments and reviews. If an update touches the files, API shapes or labels of your task, Claude tells you before coding. To see the last 30 events yourself:
 
 ```bash
 python3 tools/team/updates.py --all

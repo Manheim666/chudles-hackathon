@@ -91,7 +91,8 @@ sequenceDiagram
 | Symptom | Fix |
 |---|---|
 | `updates.py` says `gh` is not logged in | Run `gh auth login` again. |
-| Updates say "Source: GitHub (Notion not set up or unreachable)" | Run the `team.py setup` line from Asif Habilov, then `python3 tools/team/updates.py --all` should say "Source: the Notion Activity log". |
+| `updates.py --all` says "Notion not set up on this laptop" | Run the `team.py setup` line from Asif Habilov. Then `--all` shows a "From Notion" and a "From GitHub" part. |
+| A `MISMATCH` line in the updates | Tell Asif Habilov. GitHub events are not reaching Notion; he checks the Actions tab and runs `python3 tools/team/updates.py --fix`. |
 | No updates at the top of prompts | Run `claude` from the repo root and accept the project hooks; check `/hooks`. |
 | Claude cannot reach Notion | Run `/mcp`, pick `notion`, log in again. Make sure you accepted the Notion page invite. |
 | Notion is down | Comment on the GitHub issue and mention the person's login instead. |

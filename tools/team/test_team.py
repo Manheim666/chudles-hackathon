@@ -198,5 +198,36 @@ class TeamNotionTest(unittest.TestCase):
         self.assertEqual(second, ["10:00 ayhan (note): late note in the same minute"])
 
 
+class MatchTest(unittest.TestCase):
+    def test_keys_match_action_rows(self):
+        now = updates.datetime(2026, 12, 19, 12, 0, tzinfo=updates.timezone.utc)
+        at = "2026-12-19T11:50:00Z"
+        ev = lambda t, p, who="AyhanAghayev": {"type": t, "payload": p, "actor": {"login": who}, "created_at": at, "id": "1"}
+        push = {"sender": {"login": "AyhanAghayev"}, "ref": "refs/heads/ayhan", "compare": "https://github.com/o/r/compare/aaaaaaaaaaaa...bbbbbbbbbbbb",
+                "repository": {"html_url": "https://github.com/o/r"}, "commits": [{"message": "feat(api): x"}]}
+        pr = {"sender": {"login": "AyhanAghayev"}, "action": "closed", "pull_request": dict(PR, number=7)}
+        com = {"sender": {"login": "YunisSadig"}, "action": "created", "issue": {"number": 4, "title": "UI"}, "comment": {"body": "ok", "html_url": "https://x/c/1"}}
+        lab = {"sender": {"login": "YunisSadig"}, "action": "labeled", "label": {"name": "status:blocked"}, "issue": {"number": 9, "title": "t", "html_url": "u"}}
+        rows = []
+        for name, payload in (("push", push), ("pull_request", pr), ("issue_comment", com), ("issues", lab)):
+            body = notion_activity.notion_body("db", notion_activity.row(name, payload))
+            props = {k: ({"title": [{"plain_text": v["title"][0]["text"]["content"]}]} if "title" in v else v) for k, v in body["properties"].items()}
+            rows.append({"properties": props})
+        events = [ev("PushEvent", {"ref": "refs/heads/ayhan", "head": "bbbbbbbbbbbbffff", "before": "aaaa"}),
+                  ev("PullRequestEvent", {"action": "closed", "number": 7, "pull_request": {"number": 7}}),
+                  ev("IssueCommentEvent", {"action": "created", "issue": {"number": 4}, "comment": {"html_url": "https://x/c/1"}}, "YunisSadig"),
+                  ev("IssuesEvent", {"action": "labeled", "label": {"name": "status:blocked"}, "issue": {"number": 9}}, "YunisSadig"),
+                  ev("IssuesEvent", {"action": "labeled", "label": {"name": "owner:yunis"}, "issue": {"number": 9}}),
+                  ev("IssuesEvent", {"action": "opened", "issue": {"number": 12, "title": "new"}})]
+        have, missing = updates.compare(events, rows, now)
+        self.assertEqual([k for k, _ in missing], ["issue:12:opened"])
+        r = updates.backfill_row(missing[0][1], "https://github.com/o/r")
+        body = notion_activity.notion_body("db", r)
+        props = {k: ({"title": [{"plain_text": v["title"][0]["text"]["content"]}]} if "title" in v else v) for k, v in body["properties"].items()}
+        self.assertEqual(updates.notion_key({"properties": props}), "issue:12:opened")
+        late = dict(events[-1], created_at="2026-12-19T11:59:00Z")
+        self.assertEqual(updates.compare([late], [], now)[1], [])
+
+
 if __name__ == "__main__":
     unittest.main()
