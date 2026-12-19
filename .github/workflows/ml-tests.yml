@@ -18,6 +18,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install scikit-learn numpy joblib fastapi httpx pydantic
+        run: pip install -r ml/requirements.txt
       - name: Run ml tests
         run: python -m unittest discover ml/tests
