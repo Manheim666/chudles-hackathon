@@ -5,6 +5,7 @@ import { confidenceText, deptIcon, fileKind, ink, tint } from "@/lib/ui";
 import { Icon } from "./Icon";
 import { useShell } from "./Shell";
 import { LiveReading } from "./LiveReading";
+import { RunControls } from "./RunControls";
 import { DocSkeleton } from "./Skeleton";
 
 export type QueueInfo = { position: number | null; total: number; next: Doc | null; prev: Doc | null; remaining: number };
@@ -46,7 +47,7 @@ export function DocView({ docId, refreshKey, liveStep, departments, queue, onSen
   if (doc.status === "processing") {
     return (
       <div className="docpage handoff">
-        <Head doc={doc} />
+        <Head doc={doc} actions={<RunControls id={doc.id} title={doc.title} onCancelled={() => onChanged()} onDiscarded={onBack} />} />
         <section className="card live-card" aria-label="AI oxuyur">
           <LiveReading doc={doc} step={liveStep ?? doc.processing_step ?? "queued"} departments={departments} />
         </section>
@@ -74,18 +75,19 @@ export function DocView({ docId, refreshKey, liveStep, departments, queue, onSen
   );
 }
 
-function Head({ doc }: { doc: Doc }) {
+function Head({ doc, actions }: { doc: Doc; actions?: React.ReactNode }) {
   return (
     <header className="doc-head">
       <div className="sheet-meta">
         <span className="meta-pill">{doc.intake_number}</span>
         {doc.urgency === "Təcili" && <span className="meta-pill danger">Təcili</span>}
         {doc.is_sample && <span className="tag-sample" title="Sınaq üçün uydurma sənəd; təklif AI tərəfindən verilməyib">Nümunə</span>}
-        {doc.sender && <span>Kimdən <b>{doc.sender}</b></span>}
+        {doc.sender && doc.sender !== "null" && <span>Kimdən <b>{doc.sender}</b></span>}
         {doc.deadline && <span className={doc.urgency === "Təcili" ? "urgent-text" : undefined}>Son tarix <b>{fmtDate(doc.deadline)}</b></span>}
       </div>
       <h1 className="doc-title">{doc.title}</h1>
       {doc.summary && <p className="doc-summary">{doc.summary}</p>}
+      {actions && <div className="doc-head-actions">{actions}</div>}
     </header>
   );
 }
@@ -118,7 +120,7 @@ function Letter({ doc }: { doc: Doc }) {
           </div>
         )
       ) : (
-        <div className="paper">
+        <div className="paper" tabIndex={0} aria-label="Məktubun mətni">
           {doc.text ? (phrases.length ? highlight(doc.text, phrases) : doc.text) : <span className="muted">Mətn hələ oxunmayıb.</span>}
         </div>
       )}
@@ -215,7 +217,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
       <h2>Hara göndərək?</h2>
       {!dec ? (
         <div className="warn-box">
-          AI bu məktubu oxuya bilmədi. Şöbəni özünüz seçin.
+          {doc.error ? `${doc.error.replace(/\.$/, "")}.` : "AI bu məktubu oxuya bilmədi."} Şöbəni özünüz seçin.
           {!doc.is_sample && <> <button className="link-btn" disabled={busy} onClick={reprocess}>Yenidən cəhd et</button></>}
         </div>
       ) : (
