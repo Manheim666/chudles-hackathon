@@ -46,7 +46,7 @@ class Settings:
     jwt_secret: str = field(default_factory=_jwt_secret)
     jwt_ttl_minutes: int = int(os.getenv("JWT_TTL_MINUTES", "480"))
     cors_origins: list[str] = field(default_factory=lambda: _list(os.getenv("CORS_ORIGINS", "http://localhost:3000")))
-    cors_origin_regex: str = os.getenv("CORS_ORIGIN_REGEX", r"http://(localhost|127\.0\.0\.1)(:\d+)?")
+    cors_origin_regex: str = os.getenv("CORS_ORIGIN_REGEX", r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
 
 
 settings = Settings()

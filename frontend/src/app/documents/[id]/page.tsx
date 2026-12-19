@@ -73,7 +73,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   };
 
   return (
-    <div className="page">
+    <div className="page page-doc">
       <div className="doc-nav">
         <Link href="/" className="back"><Icon name="arrow-left" size={16} />Gələn sənədlər</Link>
         {info.position && info.total > 1 && (
