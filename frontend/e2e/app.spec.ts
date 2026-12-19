@@ -118,6 +118,23 @@ test("files chosen on the upload page are sent and processed", async ({ page, re
   }, { timeout: 20_000 }).toBe(2);
 });
 
+test("a file dropped anywhere on the upload page is sent", async ({ page }) => {
+  await login(page, "umumi", "umumi123");
+  await page.getByLabel("Əsas menyu").getByRole("link", { name: "Yeni sənəd" }).click();
+  const name = `e2e-drop-${Date.now()}.txt`;
+  const dataTransfer = await page.evaluateHandle((n) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["Hörmətli rektor, imtahan cədvəli haqqında məlumat verin."], n, { type: "text/plain" }));
+    return dt;
+  }, name);
+  const sent = page.waitForResponse((r) => r.url().endsWith("/documents") && r.request().method() === "POST");
+  await page.getByRole("heading", { name: "Yeni sənəd" }).dispatchEvent("dragenter", { dataTransfer });
+  await page.getByRole("heading", { name: "Yeni sənəd" }).dispatchEvent("dragover", { dataTransfer });
+  await page.getByRole("heading", { name: "Yeni sənəd" }).dispatchEvent("drop", { dataTransfer });
+  expect((await sent).status()).toBe(200);
+  await expect(page.getByText(name)).toBeVisible();
+});
+
 test("sign out returns to login", async ({ page }) => {
   await login(page, "admin", "admin");
   await page.getByRole("button", { name: "Çıxış" }).click();

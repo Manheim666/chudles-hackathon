@@ -37,7 +37,16 @@ async def chat(body: ChatIn, request: Request):
     try:
         async with httpx.AsyncClient(timeout=CHAT_TIMEOUT_S) as client:
             r = await client.post(f"{settings.ml_url}/chat", json={"question": body.question})
-            r.raise_for_status()
-            return r.json()
+        if r.status_code == 503 and isinstance(_detail(r), str):
+            raise HTTPException(503, _detail(r))
+        r.raise_for_status()
+        return r.json()
     except (httpx.HTTPError, ValueError):
         raise HTTPException(503, "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın.")
+
+
+def _detail(r: httpx.Response):
+    try:
+        return r.json().get("detail")
+    except ValueError:
+        return None
