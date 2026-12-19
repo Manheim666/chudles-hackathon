@@ -23,6 +23,7 @@ async def lifespan(app: FastAPI):
     # Documents left mid-processing by a restart go back in the queue.
     db = SessionLocal()
     try:
+        auth.seed_users(db)
         for doc_id in db.scalars(select(Document.id).where(Document.status == "processing")):
             pipeline.enqueue(doc_id)
     finally:
