@@ -9,7 +9,6 @@ export type LiveEvent =
   | { type: "document_routed"; document: Doc }
   | { type: "document_updated"; document: Doc };
 
-/** Real partial results the pipeline sends while it works (see backend/app/ai/pipeline.py `_data`). */
 export type LiveData = {
   text?: string;
   is_image?: boolean;
@@ -23,7 +22,6 @@ export type LiveData = {
   executor?: string | null;
 };
 
-/** Subscribe to backend WebSocket events, reconnecting if the API restarts. */
 export function useLive(onEvent: (e: LiveEvent) => void) {
   const handler = useRef(onEvent);
   useEffect(() => {

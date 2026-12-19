@@ -4,7 +4,7 @@ import sys
 import urllib.error
 import urllib.request
 
-ROLES = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaa": "asif-hajizada"}
+ROLES = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaaa": "asif-hajizada"}
 
 
 def cut(text, n):

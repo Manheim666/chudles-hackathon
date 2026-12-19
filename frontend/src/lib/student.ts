@@ -1,9 +1,6 @@
-// Student request form: validation and the text sent to POST /documents.
 
-// Same list the backend accepts (backend/app/routers/documents.py ALLOWED).
 export const EXTS = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".docx", ".txt"];
 export const MAX_MB = 10;
-// Azerbaijani ordinal suffix: 1-ci, 3-cü, 6-cı.
 export const COURSE: Record<number, string> = { 1: "ci", 2: "ci", 3: "cü", 4: "cü", 5: "ci", 6: "cı" };
 
 export type Form = { name: string; studentId: string; faculty: string; course: string; contact: string; type: string; subject: string; message: string };

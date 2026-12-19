@@ -1,11 +1,9 @@
 import type { CSSProperties } from "react";
 
-/** One shimmering placeholder bar. */
 export function Sk({ w = "100%", h = 12, r, style }: { w?: number | string; h?: number; r?: number; style?: CSSProperties }) {
   return <span className="sk" style={{ width: w, height: h, borderRadius: r, ...style }} />;
 }
 
-/** Invisible for the first ~120 ms, so fast local responses skip the placeholder. */
 function SkWrap({ children, label = "Yüklənir…" }: { children: React.ReactNode; label?: string }) {
   return (
     <div className="sk-wrap" role="status" aria-busy="true">

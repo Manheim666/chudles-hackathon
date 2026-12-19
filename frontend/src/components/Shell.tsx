@@ -37,7 +37,6 @@ const NAV = [
   { href: "/admin", label: "Admin paneli", icon: "grid", adminOnly: true },
 ];
 
-// Theme lives on <html data-theme>; layout.tsx sets it before first paint from localStorage.
 const themeListeners = new Set<() => void>();
 const subscribeTheme = (cb: () => void) => { themeListeners.add(cb); return () => themeListeners.delete(cb); };
 const getTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
@@ -88,7 +87,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [refreshStats]);
 
-  // Live notifications: new documents and AI results, wherever the clerk is.
   useLive((e) => {
     if (e.type !== "processing_step" && e.type !== "processing_data") refreshStats();
     if (e.type === "document_received") {
@@ -123,7 +121,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   else if (health && !health.ollama) banner = "AI köməkçi hazırda işləmir — şöbəni özünüz seçə bilərsiniz.";
   else if (health && !health.model_available) banner = `AI modeli yüklənməyib (${health.model}) — şöbəni özünüz seçə bilərsiniz.`;
 
-  // Students see only their own form, without the clerk sidebar.
   if (open) return <main className="student">{children}</main>;
   if (!session) return <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}><div className="app" hidden>{children}</div></Ctx.Provider>;
 

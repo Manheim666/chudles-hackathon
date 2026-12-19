@@ -10,10 +10,6 @@ const FIELD_LABEL: [string, string][] = [
   ["deadline", "Son tarix"], ["urgency", "Təcililik"], ["subject", "Mövzu"],
 ];
 
-/**
- * Shows the model's work as it happens: the text it read, the fields it extracted, each vote, the dərkənar.
- * Everything shown comes from real `processing_data` events; nothing is simulated.
- */
 export function LiveReading({ doc, step: initialStep, departments }: { doc: Doc; step: string; departments: Department[] }) {
   const [step, setStep] = useState(initialStep);
   const [text, setText] = useState(doc.text ?? "");
@@ -105,11 +101,10 @@ export function LiveReading({ doc, step: initialStep, departments }: { doc: Doc;
   );
 }
 
-/** Reveals the text quickly, like it is being read, then marks the evidence phrases once known. */
 function Typewriter({ text, evidence }: { text: string; evidence: string[] }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
-    const step = Math.max(3, Math.ceil(text.length / 90)); // ~1.5 s whatever the length
+    const step = Math.max(3, Math.ceil(text.length / 90));
     const t = setInterval(() => setShown((n) => { if (n >= text.length) { clearInterval(t); return n; } return n + step; }), 16);
     return () => clearInterval(t);
   }, [text]);

@@ -1,6 +1,5 @@
 import type { Doc } from "./api";
 
-/** Icon per department (names come from the database; unknown departments get a generic dot). */
 const DEPT_ICON: Record<string, string> = {
   "Maliyyə": "coins",
   "Tələbə işləri": "cap",
@@ -12,14 +11,11 @@ const DEPT_ICON: Record<string, string> = {
 };
 export const deptIcon = (name: string) => DEPT_ICON[name] ?? "grid";
 
-/** Pastel tile behind a department icon; strength and base come from the theme (globals.css). */
 export const tint = (hex: string) => `color-mix(in srgb, ${hex} var(--tile-pct), var(--tile-base))`;
-/** The department colour for icons and marks: the dark tone as-is in light mode, lifted toward white in dark mode. */
 export const ink = (hex: string) => `color-mix(in srgb, ${hex} var(--ink-pct), white)`;
 
 export type Countdown = { level: "ok" | "soon" | "late"; main: string; sub: string };
 
-/** "2 gün qalıb" / "Sabah" / "3 gün gecikib" from a YYYY-MM-DD deadline. Client-side only (uses today's date). */
 export function countdown(deadline: string, today = new Date()): Countdown {
   const [y, m, d] = deadline.split("-").map(Number);
   const due = new Date(y, m - 1, d);
@@ -33,7 +29,6 @@ export function countdown(deadline: string, today = new Date()): Countdown {
   return { level: "ok", main: `${days} gün qalıb`, sub };
 }
 
-/** File-type tile for the list thumbnail; images show the real picture. */
 export function fileKind(d: Doc): { kind: "pdf" | "doc" | "img" | "mail" | "txt"; label: string } {
   const ext = (d.original_filename ?? "").split(".").pop()?.toLowerCase() ?? "";
   if (ext === "pdf") return { kind: "pdf", label: "PDF" };

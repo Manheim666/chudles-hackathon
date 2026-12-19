@@ -1,0 +1,24 @@
+version: 1
+source: organizer letters, labelled by topic (data/prepare/label_cases.py)
+departments:
+  - code: KADRLAR
+    name: İnsan resursları şöbəsi
+    description: Məzuniyyət və işdən azad olunma ərizələri, kadr əmrləri, ezamiyyə, işə qəbul
+  - code: TEDRIS
+    name: Tədris şöbəsi
+    description: Kredit və akademik məzuniyyət əmrləri, arayış, diplom, transkript, təcrübə, dərslər
+  - code: QEBUL
+    name: Qəbul komissiyası
+    description: Bakalavr, magistratura və doktorantura qəbulu, qəbul qaydaları, attestat
+  - code: UMUMI
+    name: Ümumi şöbə
+    description: Məlumat sorğuları, təkliflər, kənar təşkilatların məktubları, dəvətlər
+  - code: BEYNELXALQ
+    name: Beynəlxalq əlaqələr şöbəsi
+    description: Mübadilə proqramları, xaricə səfərlər, beynəlxalq tədbirlər və konfranslar
+  - code: ELM
+    name: Elm şöbəsi
+    description: Doktorantura, dissertasiya müdafiəsi, elmi tədqiqat, plagiat
+  - code: MALIYYE
+    name: Maliyyə departamenti
+    description: Müavinət, ödənişlər, maliyyə və bank məsələləri
