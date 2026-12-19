@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   devIndicators: { position: "bottom-right" },
+  redirects: async () => [{ source: "/dashboard", destination: "/admin#analytics", permanent: false }],
 };
 
 export default nextConfig;

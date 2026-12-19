@@ -270,7 +270,7 @@ function UsersTab() {
   return (
     <>
       <div className="toolbar">
-        <button className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>+ Yeni istifadəçi</button>
+        <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="users" size={16} />Yeni istifadəçi</button>
       </div>
       {failed && <div className="warn-box" role="alert">{failed}</div>}
       <section className="card">
@@ -420,9 +420,9 @@ function LogTab() {
     <section className="card">
       <div className="log-filters">
         <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Jurnalda axtar: nömrə, istifadəçi, mətn…" aria-label="Jurnalda axtar" style={{ flex: "1 1 240px", maxWidth: 360 }} />
-        <div className="chips" role="group" aria-label="Dövr">
-          {PERIODS.map(([k, label]) => <button key={k} className={`chip${period === k ? " on" : ""}`} aria-pressed={period === k} onClick={() => setPeriod(k)}>{label}</button>)}
-        </div>
+        <Glide active={period} className="seg" role="group" aria-label="Dövr">
+          {PERIODS.map(([k, label]) => <button key={k} className={period === k ? "on" : ""} aria-pressed={period === k} onClick={() => setPeriod(k)} data-glide-on={period === k || undefined}>{label}</button>)}
+        </Glide>
         <select className="input" value={actor} onChange={(e) => { setActor(e.target.value); setPage(0); }} aria-label="İcra edən">
           <option value="">Hamı</option>
           {actors.map((a) => <option key={a} value={a}>{a}</option>)}
@@ -439,7 +439,7 @@ function LogTab() {
                 <td className="muted" style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{fmtDate(r.time)} {fmtClock(r.time)}</td>
                 <td data-label="İcra edən">{r.actor === "AI" ? <span className="status"><Icon name="spark" size={14} />AI</span> : r.actor}</td>
                 <td>{r.text}</td>
-                <td data-label="Sənəd"><Link href={`/documents/${r.document_id}`} className="trunc" style={{ display: "block", maxWidth: 320 }} title={r.title ?? ""}>{r.intake_number} · {r.title ?? "Adsız"}</Link></td>
+                <td data-label="Sənəd"><Link href={`/documents/${r.document_id}`} className="trunc log-doc" title={r.title ?? ""}>{r.intake_number} · {r.title ?? "Adsız"}</Link></td>
               </tr>
             ))}
           </tbody>

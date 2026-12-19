@@ -366,7 +366,7 @@ export default function InboxPage() {
                     </th>
                   )}
                   <th scope="col"><button className={`th-sort ${sort === "received" ? "on" : ""}`} onClick={() => setSort("received")}>Sənəd{sort === "received" ? " ↓" : ""}</button></th>
-                  <th scope="col" style={{ width: 210 }}>Şöbə</th>
+                  <th scope="col" style={{ width: 250 }}>Şöbə</th>
                   <th scope="col" style={{ width: 124 }}><button className={`th-sort ${sort === "deadline" ? "on" : ""}`} onClick={() => setSort("deadline")}>Son tarix{sort === "deadline" ? " ↑" : ""}</button></th>
                   {showStatus && <th scope="col" style={{ width: 170 }}>Vəziyyət</th>}
                   <th scope="col" className="row-actions"><span className="sr-only">Əməliyyat</span></th>
@@ -431,7 +431,7 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
               <span className="dept-icon" style={{ background: tint(dept.color), color: ink(dept.color) }}><Icon name={deptIcon(dept.name)} size={15} /></span>
               {dept.name}
             </span>
-            {dec && dec.confidence > 0 && <span className="conf" style={{ marginLeft: 34 }}>{confidenceText(dec.confidence, dec.source)}</span>}
+            {dec && dec.confidence > 0 && <span className="conf">{confidenceText(dec.confidence, dec.source)}</span>}
             {dec && dec.evidence.length > 0 && (
               <span className="tip-body" role="tooltip">
                 <b>Niyə {dec.department?.name ?? dept.name}?</b>
