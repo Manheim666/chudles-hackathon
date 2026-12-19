@@ -195,7 +195,7 @@ export const STEP_LABEL: Record<string, string> = {
   classify: "Uyğun şöbə seçilir",
   derkenar: "Tapşırıq mətni yazılır",
 };
-export const STEPS = ["ocr", "extract", "classify", "derkenar"];
+export const STEPS = ["ocr", "classify", "extract", "derkenar"];
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
 const WEEKDAYS = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
@@ -229,11 +229,11 @@ export function currentDept(d: Doc): DeptRef | null {
   return d.assignment?.department ?? d.decision?.department ?? null;
 }
 
-export type ChatSource = { n: number; document: string; title: string; section: string; excerpt: string };
+export type ChatSource = { n: number; document: string; title: string; section: string; excerpt: string; url?: string };
 export type ChatAnswer = { answer: string; found: boolean; sources: ChatSource[]; model: string };
 
 export const CHAT_OFFLINE = "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın.";
-export const CHAT_TIMEOUT_MS = 150_000;
+export const CHAT_TIMEOUT_MS = 35_000;
 
 export async function askChatbot(question: string, signal?: AbortSignal): Promise<ChatAnswer> {
   const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);

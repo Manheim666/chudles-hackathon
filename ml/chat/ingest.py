@@ -1,4 +1,4 @@
-import re, subprocess, unicodedata, zipfile
+import json, re, subprocess, tempfile, unicodedata, zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -136,7 +136,29 @@ def pdf_chunks(path):
             for heading, body in sections for part in windows(" ".join(body).split())]
 
 
+def jsonl_chunks(path):
+    chunks = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if "messages" in row:
+            turns = {m["role"]: clean(m["content"]) for m in row["messages"]}
+            meta = row.get("metadata", {})
+            chunks.append({"document": path.name, "title": turns["user"], "section": meta.get("kateqoriya", ""),
+                           "text": f"{turns['user']}\n{turns['assistant']}", "url": (meta.get("mənbələr") or [""])[0]})
+        elif "mətn" in row:
+            title = clean(row.get("başlıq", path.stem))
+            chunks.append({"document": path.name, "title": title, "section": title,
+                           "text": f"{title}\n{clean(row['mətn'])}", "url": (row.get("mənbələr") or [""])[0]})
+    return chunks
+
+
 def chunk_folder(folder):
+    if Path(folder).suffix == ".zip":
+        with tempfile.TemporaryDirectory() as target:
+            zipfile.ZipFile(folder).extractall(target)
+            return chunk_folder(target)
     chunks = []
     for path in sorted(Path(folder).rglob("*")):
         topics = readme_topics(path.parent)
@@ -146,4 +168,6 @@ def chunk_folder(folder):
             chunks += docx_chunks(path, topics.get(path.name))
         elif path.suffix == ".pdf":
             chunks += pdf_chunks(path)
+        elif path.suffix == ".jsonl":
+            chunks += jsonl_chunks(path)
     return chunks

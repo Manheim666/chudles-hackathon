@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, fmtClock, fmtDate, type Department, type Doc } from "@/lib/api";
-import { confidenceText, deptIcon, fileKind, ink, tint } from "@/lib/ui";
+import { confidenceText, deptIcon, fileKind, ink, originText, tint } from "@/lib/ui";
 import { Icon } from "./Icon";
 import { useShell } from "./Shell";
 import { LiveReading } from "./LiveReading";
@@ -80,6 +80,7 @@ function Head({ doc, actions }: { doc: Doc; actions?: React.ReactNode }) {
     <header className="doc-head">
       <div className="sheet-meta">
         <span className="meta-pill">{doc.intake_number}</span>
+        <span className="meta-pill" title="Mənbə">{originText(doc.source)}</span>
         {doc.urgency === "Təcili" && <span className="meta-pill danger">Təcili</span>}
         {doc.is_sample && <span className="tag-sample" title="Sınaq üçün uydurma sənəd; təklif AI tərəfindən verilməyib">Nümunə</span>}
         {doc.sender && doc.sender !== "null" && <span>Kimdən <b>{doc.sender}</b></span>}

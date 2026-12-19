@@ -670,6 +670,7 @@ details.history[open] { padding-bottom: 14px; }
 .chat-msg.muted { color: #6b6f6d; font-style: italic; }
 .chat-sources { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; white-space: normal; }
 .chat-chip { display: block; margin-top: 6px; padding: 4px 10px; border: 1px solid var(--lms-line, var(--line)); border-radius: 999px; background: #fff; color: var(--lms-teal, var(--primary)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.chat-excerpt a { display: block; margin-top: 4px; color: var(--lms-teal, var(--primary)); font-weight: 600; }
 .chat-excerpt { margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--lms-teal, var(--primary)); background: #fff; font-size: 12px; }
 @media (max-width: 1100px) { .lms .st-fill { grid-template-columns: 1fr; } .lms .st-preview { position: static; max-height: none; } }
 /* The text box grows with what is typed, up to a limit, then scrolls. */
@@ -734,6 +735,8 @@ details.history[open] { padding-bottom: 14px; }
   .lms-search input { flex: 1; width: auto; min-width: 0; height: 40px; }
   .lms-row { flex-wrap: wrap; }
   .chat-widget { right: 16px; bottom: 16px; }
+  .chat-fab { width: 48px; height: 48px; }
+  .lms:has(.lms-body :is(input, textarea, select):focus) .chat-fab { display: none; }
   .chat-widget:has(.chat-panel) { inset: 0; }
   .chat-widget:has(.chat-panel) .chat-fab { display: none; }
   .chat-panel { width: 100%; height: 100%; border: 0; border-radius: 0; }

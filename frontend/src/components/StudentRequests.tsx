@@ -49,13 +49,13 @@ export function StudentRequests({ profile }: { profile?: Person }) {
     try {
       const fd = new FormData();
       fd.set("text", buildText(tpl, p, v, files.map((f) => f.name), new Date()));
-      fd.set("source", "upload");
+      fd.set("source", "lms");
       const r = await api.upload(fd);
       const failed: string[] = [];
       for (const file of files) {
         const ffd = new FormData();
         ffd.set("file", file);
-        ffd.set("source", "upload");
+        ffd.set("source", "lms");
         await api.upload(ffd).catch(() => failed.push(file.name));
       }
       setSent({ intake: r.intake_number, files: files.length - failed.length, failed });

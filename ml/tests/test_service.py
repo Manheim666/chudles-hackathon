@@ -34,6 +34,18 @@ class ServiceTest(unittest.TestCase):
 
     def test_empty_text_is_rejected(self):
         self.assertEqual(self.client.post("/classify", json={"text": ""}).status_code, 422)
+        self.assertEqual(self.client.post("/classify", json={"text": "  ", "images": []}).status_code, 422)
+
+    def test_images_without_text_go_to_the_vision_route(self):
+        import service
+        real = service.route_images
+        service.route_images = lambda bundle, images: {"label": "TEDRIS", "confidence": 0.97, "source": "llm",
+                                                      "needs_review": False, "top_k": [], "seen": images}
+        try:
+            body = self.client.post("/classify", json={"text": "", "images": ["aW1n"]}).json()
+        finally:
+            service.route_images = real
+        self.assertEqual((body["label"], body["name"], body["seen"]), ("TEDRIS", "Tədris şöbəsi", ["aW1n"]))
 
     def test_chat_returns_answer_with_sources(self):
         import service
@@ -61,6 +73,14 @@ class ServiceTest(unittest.TestCase):
         response = self.client.post("/chat", json={"question": "Kitabxana saat neçədə açılır?"})
         self.assertEqual(response.status_code, 503)
         self.assertIn("Çatbot", response.json()["detail"])
+
+    def test_chat_says_it_is_preparing_while_the_index_builds(self):
+        import service
+        service.CHAT_DOCS = [Path("docs")]
+        service.INDEX_WAIT_S = 0
+        with service.index_lock:
+            response = self.client.post("/chat", json={"question": "Kitabxana saat neçədə açılır?"})
+        self.assertEqual((response.status_code, response.json()["detail"]), (503, service.CHAT_WARMING))
 
     def test_health(self):
         self.assertEqual(self.client.get("/health").json()["status"], "ok")
