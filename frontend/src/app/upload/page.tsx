@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { api, currentDept, fmtTime, STEP_LABEL, STEPS, type Doc } from "@/lib/api";
+import { api, currentDept, fmtTime, STEPS, type Doc } from "@/lib/api";
 import { useLive } from "@/lib/live";
 
 type Job = { id: number; intake: string; name: string; step: string; doc?: Doc };
@@ -31,6 +31,22 @@ export default function UploadPage() {
       setJobs((js) => js.map((j) => (j.id === e.document.id ? { ...j, step: "done", doc: e.document } : j)));
     if (e.type !== "processing_step") loadRecent();
   });
+
+  const unfinished = jobs.filter((j) => j.step !== "done").map((j) => j.id).join(",");
+  useEffect(() => {
+    if (!unfinished) return;
+    const ids = unfinished.split(",").map(Number);
+    const timer = setInterval(async () => {
+      const docs = await Promise.all(ids.map((id) => api.document(id).catch(() => null)));
+      setJobs((js) => js.map((j) => {
+        const d = docs.find((x) => x?.id === j.id);
+        if (!d) return j;
+        if (d.status !== "processing") return { ...j, step: "done", doc: d };
+        return d.processing_step && d.processing_step !== j.step ? { ...j, step: d.processing_step } : j;
+      }));
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [unfinished]);
 
   const send = async (fd: FormData, name: string) => {
     setErr("");
@@ -132,7 +148,6 @@ export default function UploadPage() {
   );
 }
 
-// Badge text and bar colour per pipeline step.
 const JOB_STEP: Record<string, [string, string]> = {
   queued: ["Növbədə", "var(--ink-3)"],
   ocr: ["Mətn tanınır (OCR)", "#0e7490"],

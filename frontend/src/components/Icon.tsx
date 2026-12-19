@@ -20,7 +20,6 @@ const PATHS: Record<string, React.ReactNode> = {
   bell: (<><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
   zap: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
   mail: (<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>),
-  // department icons
   coins: (<><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" /><path d="M15 11.5c3.3 0 6 1.3 6 3s-2.7 3-6 3-6-1.3-6-3" /></>),
   cap: (<><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c0 1 2.7 3 6 3s6-2 6-3v-5" /></>),
   flask: (<><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" /><path d="M7 15h10" /></>),

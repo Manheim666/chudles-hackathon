@@ -8,11 +8,6 @@ import { useShell } from "@/components/Shell";
 import { api, type Department, type Doc } from "@/lib/api";
 import { useLive } from "@/lib/live";
 
-/**
- * One document on its own page: read the letter, choose the department, send.
- * After sending (or "Sonraya saxla") the next document waiting for review opens, so the clerk can work
- * through the queue without going back to the list.
- */
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number(use(params).id);
   const router = useRouter();
@@ -22,16 +17,25 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const [liveStep, setLiveStep] = useState<string | undefined>();
   const [queue, setQueue] = useState<Doc[]>([]);
 
-  useEffect(() => { api.departments().then(setDepartments).catch(() => {}); }, []);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let warned = false;
+    const load = () => api.departments().then(setDepartments).catch((e) => {
+      if (!warned) notify({ kind: "warn", title: "Şöbələr yüklənmədi", text: `${(e as Error).message}. Yenidən cəhd edilir…` });
+      warned = true;
+      timer = setTimeout(load, 3000);
+    });
+    load();
+    return () => clearTimeout(timer);
+  }, [notify]);
 
-  // Same list and order as the inbox's "Gözləyənlər" tab (newest first).
   const loadQueue = useCallback(() => {
     api.documents({ tab: "review" }).then((d) => setQueue(d.filter((x) => x.status === "pending_review"))).catch(() => {});
   }, []);
   useEffect(() => { loadQueue(); }, [loadQueue]);
 
   useLive((e) => {
-    if (e.type === "processing_data") return; // LiveReading listens to these itself
+    if (e.type === "processing_data") return;
     if (e.type !== "processing_step") loadQueue();
     const docId = e.type === "processing_step" ? e.document_id : e.document.id;
     if (docId !== id) return;
@@ -42,12 +46,26 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const info = useMemo<QueueInfo>(() => {
     const idx = queue.findIndex((d) => d.id === id);
     const others = queue.filter((d) => d.id !== id);
-    // Next = the first waiting document after this one in list order, wrapping around to the top.
     const after = idx >= 0 ? queue.slice(idx + 1) : [];
     const next = after[0] ?? others[0] ?? null;
     const prev = idx > 0 ? queue[idx - 1] : null;
     return { position: idx >= 0 ? idx + 1 : null, total: queue.length, next, prev, remaining: others.length };
   }, [queue, id]);
+
+  const prevId = info.prev?.id;
+  const nextId = info.position && info.position < info.total ? info.next?.id : undefined;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      const target = e.key === "ArrowLeft" ? prevId : e.key === "ArrowRight" ? nextId : undefined;
+      if (!target) return;
+      e.preventDefault();
+      router.push(`/documents/${target}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prevId, nextId, router]);
 
   const goNext = (fallbackToList: boolean) => {
     if (info.next) router.push(`/documents/${info.next.id}`);

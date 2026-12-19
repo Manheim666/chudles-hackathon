@@ -193,7 +193,10 @@ async def process(doc_id: int) -> None:
         db.commit()
         db.refresh(doc)
         await hub.broadcast({"type": "document_routed", "document": serialize_document(doc, db)})
-    except AIUnavailable as e:
+    except Exception as e:
+        if not isinstance(e, AIUnavailable):
+            log.exception("processing failed for document %s", doc_id)
+            e = f"faylı oxumaq alınmadı: {type(e).__name__}"
         db.rollback()
         doc = db.get(Document, doc_id)
         if doc is None:

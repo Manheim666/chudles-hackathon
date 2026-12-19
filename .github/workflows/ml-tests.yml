@@ -1,0 +1,23 @@
+name: ML tests
+
+on:
+  push:
+    paths: ["ml/**", "data/**", "taxonomy.yaml", ".github/workflows/ml-tests.yml"]
+  pull_request:
+    paths: ["ml/**", "data/**", "taxonomy.yaml", ".github/workflows/ml-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install scikit-learn numpy joblib fastapi httpx pydantic
+      - name: Run ml tests
+        run: python -m unittest discover ml/tests

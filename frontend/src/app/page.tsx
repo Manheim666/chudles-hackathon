@@ -9,13 +9,13 @@ import { useShell } from "@/components/Shell";
 import { Today } from "@/components/Today";
 import { api, currentDept, STEP_LABEL, type Department, type Doc, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
+import { byDeadlineThenConfidence } from "@/lib/queue";
 import { countdown, deptIcon, fileKind, ink, tint } from "@/lib/ui";
 
 type Tab = "all" | "review" | "done";
 type SortKey = "received" | "deadline";
 const TABS: [Tab, string][] = [["review", "Gözləyənlər"], ["done", "Göndərilənlər"], ["all", "Hamısı"]];
 
-/** A row the clerk can send in one click: waiting for review and the AI named a department. */
 const approvable = (d: Doc) => d.status === "pending_review" && !!d.decision?.department;
 
 export default function InboxPage() {
@@ -27,13 +27,14 @@ export default function InboxPage() {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [error, setError] = useState("");
   const [steps, setSteps] = useState<Record<number, string>>({});
-  const [sort, setSort] = useState<SortKey>("received");
+  const [sort, setSort] = useState<SortKey>("deadline");
   const [departments, setDepartments] = useState<Department[]>([]);
   const [cursor, setCursor] = useState(-1);
   const [leaving, setLeaving] = useState<Set<number>>(new Set());
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [picked, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [mailBusy, setMailBusy] = useState(false);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const params = useMemo(() => {
@@ -49,10 +50,12 @@ export default function InboxPage() {
     };
   }, [tab, urgentOnly, search]);
 
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const n = ++latestLoad.current;
     api.documents(params)
-      .then((d) => { setDocs(d); setError(""); })
-      .catch((e) => setError((e as Error).message));
+      .then((d) => { if (n === latestLoad.current) { setDocs(d); setError(""); } })
+      .catch((e) => { if (n === latestLoad.current) setError((e as Error).message); });
   }, [params]);
 
   useEffect(() => { load(); }, [load]);
@@ -70,7 +73,6 @@ export default function InboxPage() {
     reloadTimer.current = setTimeout(load, 250);
   });
 
-  // Per-department counts come from the loaded list, so the chips always match what the table can show.
   const deptCounts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const d of docs ?? []) {
@@ -84,11 +86,9 @@ export default function InboxPage() {
     if (!docs) return docs;
     const list = deptFilter ? docs.filter((d) => currentDept(d)?.name === deptFilter) : docs;
     if (sort === "received") return list;
-    // Earliest deadline first; documents without one go last.
-    return [...list].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
+    return [...list].sort(byDeadlineThenConfidence);
   }, [docs, sort, deptFilter]);
 
-  // The effective selection: only rows that are on screen and still sendable (filters or live updates may hide others).
   const selected = useMemo(() => {
     const ok = new Set((rows ?? []).filter(approvable).map((d) => d.id));
     return new Set([...picked].filter((id) => ok.has(id)));
@@ -102,7 +102,6 @@ export default function InboxPage() {
     return n;
   }), []);
 
-  // Send to the AI's suggestion without opening the document; the row slides out and an undo toast appears.
   const quickApprove = async (d: Doc) => {
     const dep = d.decision?.department;
     if (!dep) return;
@@ -119,6 +118,20 @@ export default function InboxPage() {
       notify({ kind: "warn", title: "Göndərilmədi", text: (e as Error).message });
     } finally {
       setTimeout(() => setLeaving((s) => { const n = new Set(s); n.delete(d.id); return n; }), 400);
+    }
+  };
+
+  const checkMail = async () => {
+    setMailBusy(true);
+    try {
+      const r = await api.fetchEmail();
+      notify(r.messages === 0
+        ? { kind: "info", title: "Yeni məktub yoxdur" }
+        : { kind: "ok", title: `${r.messages} məktubdan ${r.documents} sənəd əlavə olundu`, text: r.skipped ? `${r.skipped} məktubda sənəd tapılmadı` : undefined });
+    } catch (e) {
+      notify({ kind: "warn", title: "Poçt yoxlanmadı", text: (e as Error).message });
+    } finally {
+      setMailBusy(false);
     }
   };
 
@@ -143,7 +156,6 @@ export default function InboxPage() {
     }
   };
 
-  // Keyboard: ↑/↓ move, Enter opens, X selects. Ignored while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -174,7 +186,6 @@ export default function InboxPage() {
   const someSelected = selected.size > 0 && !allSelected;
   const showSelect = tab !== "done" && selectable.length > 0;
   const showStatus = tab !== "review";
-  // When every row is a sample, say so once above the table instead of tagging each row.
   const allSamples = !!docs?.length && docs.every((d) => d.is_sample);
   const visibleDepts = departments.filter((d) => d.is_active && (deptCounts[d.name] || d.name === deptFilter));
 
@@ -185,7 +196,12 @@ export default function InboxPage() {
           <div className="eyebrow"><Today /></div>
           <h1 className="h1">Gələn sənədlər</h1>
         </div>
-        <Link href="/upload" className="btn btn-primary"><Icon name="upload" size={16} />Yeni sənəd</Link>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="btn" onClick={checkMail} disabled={mailBusy} aria-busy={mailBusy}>
+            {mailBusy ? <span className="spinner" /> : <Icon name="mail" size={16} />}{mailBusy ? "Yoxlanılır…" : "Poçtu yoxla"}
+          </button>
+          <Link href="/upload" className="btn btn-primary"><Icon name="upload" size={16} />Yeni sənəd</Link>
+        </div>
       </header>
       <Kpis stats={stats} />
 
@@ -367,7 +383,6 @@ function Row({ d, index, step, kbd, leaving, fresh, showSelect, showStatus, show
   );
 }
 
-/** Small file-type tile: a real picture for images, a tinted icon for PDF / Word / e-mail, a quiet one for plain text. */
 function FileTile({ d }: { d: Doc }) {
   const fk = fileKind(d);
   if (fk.kind === "img" && d.has_file) {
@@ -392,7 +407,6 @@ function Status({ d }: { d: Doc }) {
   return <span className="status"><span className="dot" style={{ background: color }} />{text}</span>;
 }
 
-/** Four real numbers from /stats. Missing values show "—", never an estimate. */
 function Kpis({ stats }: { stats: Stats | null }) {
   const v = (x: number | null | undefined) => (x === null || x === undefined ? "—" : <CountUp value={x} format={String} />);
   return (
@@ -421,7 +435,6 @@ function Kpis({ stats }: { stats: Stats | null }) {
   );
 }
 
-/** Animates a number from its previous value (0 on first show) to the new one. Respects reduced motion. */
 function CountUp({ value, format, ms = 700 }: { value: number; format: (n: number) => string; ms?: number }) {
   const [shown, setShown] = useState(0);
   const from = useRef(0);
@@ -444,14 +457,12 @@ function CountUp({ value, format, ms = 700 }: { value: number; format: (n: numbe
     id = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(id); from.current = value; };
   }, [value, ms]);
-  // Whole numbers stay whole while counting; fractions (shares, seconds) keep their own format.
   const n = Number.isInteger(value) ? Math.round(shown) : shown;
   return <>{format(n)}</>;
 }
 
 const CONFETTI = ["#2563EB", "#DB2777", "#7C3AED", "#0891B2", "#16A34A", "#EA580C", "#4F46E5"];
 
-/** The empty review queue: a small celebration, the day's numbers, and where to go next. */
 function AllDone({ stats, onShowSent }: { stats: Stats | null; onShowSent: () => void }) {
   return (
     <div className="alldone handoff" role="status">

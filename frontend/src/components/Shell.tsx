@@ -2,12 +2,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, currentDept, type Health, type ParsedSearch, type Stats } from "@/lib/api";
+import { api, configureAuth, currentDept, type Health, type ParsedSearch, type Stats } from "@/lib/api";
 import { useLive } from "@/lib/live";
+import { initials, readSession, roleLabel, saveSession, subscribeSession } from "@/lib/session";
 import { CommandPalette } from "./CommandPalette";
 import { Glide } from "./Glide";
 import { Icon } from "./Icon";
 import { LogoMark } from "./Logo";
+
+configureAuth({ token: () => readSession()?.token ?? null, onExpired: () => saveSession(null) });
 
 export type Toast = {
   id: number;
@@ -33,10 +36,9 @@ export const useShell = () => useContext(Ctx)!;
 const NAV = [
   { href: "/", label: "Gələn sənədlər", icon: "inbox" },
   { href: "/upload", label: "Yeni sənəd", icon: "upload" },
-  { href: "/admin", label: "Admin paneli", icon: "grid" },
+  { href: "/admin", label: "Admin paneli", icon: "grid", adminOnly: true },
 ];
 
-// Theme lives on <html data-theme>; layout.tsx sets it before first paint from localStorage.
 const themeListeners = new Set<() => void>();
 const subscribeTheme = (cb: () => void) => { themeListeners.add(cb); return () => themeListeners.delete(cb); };
 const getTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
@@ -56,6 +58,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, () => "light");
+  const session = useSyncExternalStore(subscribeSession, readSession, () => undefined);
+  const open = path.startsWith("/send") || path.startsWith("/login") || path.startsWith("/lms");
+
+  useEffect(() => {
+    if (session === null && !open) router.replace("/login");
+  }, [session, open, router]);
+
+  useEffect(() => {
+    if (!session) return;
+    const t = setTimeout(() => saveSession(null), Math.min(session.exp * 1000 - Date.now(), 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [session]);
 
   const refreshStats = useCallback(() => { api.stats().then(setStats).catch(() => {}); }, []);
 
@@ -75,7 +89,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [refreshStats]);
 
-  // Live notifications: new documents and AI results, wherever the clerk is.
   useLive((e) => {
     if (e.type !== "processing_step" && e.type !== "processing_data") refreshStats();
     if (e.type === "document_received") {
@@ -110,17 +123,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
   else if (health && !health.ollama) banner = "AI köməkçi hazırda işləmir — şöbəni özünüz seçə bilərsiniz.";
   else if (health && !health.model_available) banner = `AI modeli yüklənməyib (${health.model}) — şöbəni özünüz seçə bilərsiniz.`;
 
-  // Students see only their own form, without the clerk sidebar.
-  if (path.startsWith("/send")) return <main className="student">{children}</main>;
-  // LMS prototype draws its own frame.
   if (path.startsWith("/lms")) return <>{children}</>;
+  if (open) return <main className="student">{children}</main>;
+  if (!session) return <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}><div className="app" hidden>{children}</div></Ctx.Provider>;
 
   return (
     <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}>
       <div className="app">
         <aside className="side">
           <Link href="/" className="logo" aria-label="Sənəd Yönləndir — ana səhifə">
-            <LogoMark size={40} />
+            <LogoMark size={40} tone="natural" />
             <span className="logo-text">
               <b>Sənəd Yönləndir</b>
               <span>Bakı Dövlət Universiteti</span>
@@ -132,7 +144,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <kbd>Ctrl K</kbd>
           </button>
           <Glide active={path} className="sidenav" aria-label="Əsas menyu">
-            {NAV.map((n) => {
+            {NAV.filter((n) => !n.adminOnly || session.role === "admin").map((n) => {
               const on = path === n.href || (n.href === "/" && path.startsWith("/documents/"));
               return (
                 <Link key={n.href} href={n.href} className={on ? "active" : ""} aria-current={on ? "page" : undefined} data-glide-on={on || undefined}>
@@ -144,11 +156,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </Glide>
           <div className="side-foot">
-            <div className="avatar" title="Kargüzar · Ümumi şöbə">KŞ</div>
+            <div className="avatar" title={session.name}>{initials(session.name)}</div>
             <div className="side-user">
-              <b>Kargüzar</b>
-              <span>Ümumi şöbə</span>
+              <b className="trunc">{session.name}</b>
+              <span className="trunc">{session.unit ? `${roleLabel(session.role)} · ${session.unit}` : roleLabel(session.role)}</span>
             </div>
+            <button className="icon-btn" onClick={() => saveSession(null)} aria-label="Çıxış" title="Çıxış">
+              <Icon name="arrow-left" size={16} />
+            </button>
             <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Açıq rejim" : "Tünd rejim"} title={theme === "dark" ? "Açıq rejim" : "Tünd rejim"}>
               <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
             </button>

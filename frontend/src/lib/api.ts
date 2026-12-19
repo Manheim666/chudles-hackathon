@@ -1,3 +1,5 @@
+import type { Role, Session } from "./session";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export const WS_URL = API.replace(/^http/, "ws") + "/ws";
 
@@ -68,8 +70,14 @@ export type Stats = {
   human_accuracy: number | null;
   avg_latency_ms: number | null;
   by_day: { date: string; ai?: number; human?: number; open?: number }[];
+  near_deadline: Doc[];
 };
 export type LogEvent = { id: number; document_id: number; intake_number: string; title: string | null; time: string; actor: string; text: string };
+export type User = { id: number; username: string; name: string; role: Role; unit: string; is_active: boolean };
+export type UserIn = { username: string; name: string; role: Role; unit: string; password: string };
+export type UserPatch = Partial<Omit<UserIn, "username"> & { is_active: boolean }>;
+export type ExecutorIn = { id?: number; name: string; title: string };
+export type DepartmentIn = Partial<Pick<Department, "name" | "description" | "keywords" | "head" | "color" | "is_active">> & { executors?: ExecutorIn[] };
 export type AppSettings = { auto_route_threshold: number; model_name: string; votes_k: number };
 export type Health = { api: boolean; ollama: boolean; model: string; model_available: boolean };
 export type Filter = {
@@ -83,13 +91,22 @@ export type Filter = {
 export type ParsedSearch = { filter: Filter; chips: string[]; ai: boolean };
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
+let auth: { token: () => string | null; onExpired: () => void } = { token: () => null, onExpired: () => {} };
+export const configureAuth = (next: typeof auth) => { auth = next; };
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(API + path, init);
+  const token = auth.token();
+  const headers = new Headers(init?.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const r = await fetch(API + path, { ...init, headers });
+  if (r.status === 401 && token) auth.onExpired();
   if (!r.ok) {
     let msg = `Xəta ${r.status}`;
     try {
@@ -108,6 +125,7 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
+  login: (username: string, password: string) => req<Session>("/auth/login", json({ username, password })),
   documents: (params: Record<string, string | undefined>) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
@@ -121,6 +139,7 @@ export const api = {
   bulkApprove: (ids: number[]) => req<{ approved: number[] }>("/documents/bulk-approve", json({ ids })),
   reopen: (id: number) => req<Doc>(`/documents/${id}/reopen`, json({})),
   reprocess: (id: number) => req<{ ok: boolean }>(`/documents/${id}/reprocess`, json({})),
+  fetchEmail: () => req<{ messages: number; documents: number; skipped: number }>("/documents/fetch-email", json({})),
   derkenar: (id: number, department_id: number, executor_id: number | null) =>
     req<{ derkenar_text: string }>(`/documents/${id}/derkenar`, json({ department_id, executor_id })),
   departments: () => req<Department[]>("/departments"),
@@ -129,8 +148,12 @@ export const api = {
   settings: () => req<AppSettings>("/settings"),
   saveSettings: (auto_route_threshold: number) =>
     req<AppSettings>("/settings", { ...json({ auto_route_threshold }), method: "PUT" }),
-  updateDepartment: (id: number, body: Partial<Pick<Department, "description" | "keywords" | "head" | "color" | "is_active">>) =>
+  updateDepartment: (id: number, body: DepartmentIn) =>
     req<Department>(`/departments/${id}`, { ...json(body), method: "PATCH" }),
+  createDepartment: (body: DepartmentIn & { name: string }) => req<Department>("/departments", json(body)),
+  users: () => req<User[]>("/admin/users"),
+  createUser: (body: UserIn) => req<User>("/admin/users", json(body)),
+  updateUser: (id: number, body: UserPatch) => req<User>(`/admin/users/${id}`, { ...json(body), method: "PATCH" }),
   health: () => req<Health>("/health"),
   parseSearch: (query: string) => req<ParsedSearch>("/search/parse", json({ query })),
 };
@@ -147,14 +170,12 @@ export const STEPS = ["ocr", "extract", "classify", "derkenar"];
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
 const WEEKDAYS = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
 
-/** "18 dekabr 2026, cümə" — formatted by hand so server and browser render the same text. */
 export function fmtLongDate(d: Date): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${WEEKDAYS[d.getDay()]}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** dd.mm.yyyy. Date-only strings ("2026-12-20") are read as local dates. */
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);

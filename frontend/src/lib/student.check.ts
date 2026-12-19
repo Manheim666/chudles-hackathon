@@ -1,6 +1,5 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck -- run by node directly, which needs the .ts extension
-// Self-check: node --experimental-strip-types src/lib/student.check.ts
 import assert from "node:assert";
 import { buildLetter, buildText, checkField, checkForm, dateBounds, EMPTY_PERSON, TEMPLATES } from "./student.ts";
 

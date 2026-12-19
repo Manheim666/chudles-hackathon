@@ -1,0 +1,32 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CHUDLES_PY:-python3}\" \"$CLAUDE_PROJECT_DIR/tools/team/updates.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "notion"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(python3 tools/team/updates.py:*)",
+      "Bash(python tools/team/updates.py:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(python3 tools/team/team.py inbox)",
+      "Bash(python tools/team/team.py inbox)",
+      "Bash(python3 tools/team/team.py note:*)",
+      "Bash(python tools/team/team.py note:*)"
+    ]
+  }
+}

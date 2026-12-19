@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, fmtClock, fmtDate, type Department, type Doc } from "@/lib/api";
 import { deptIcon, fileKind, ink, tint } from "@/lib/ui";
 import { Icon } from "./Icon";
+import { useShell } from "./Shell";
 import { LiveReading } from "./LiveReading";
 import { DocSkeleton } from "./Skeleton";
 
-/** Where this document sits in the review queue; drives "send and open next". */
 export type QueueInfo = { position: number | null; total: number; next: Doc | null; prev: Doc | null; remaining: number };
 
 type Props = {
@@ -21,10 +21,10 @@ type Props = {
   onBack: () => void;
 };
 
-/** The letter on paper (left) and one short decision card (right). */
 export function DocView({ docId, refreshKey, liveStep, departments, queue, onSent, onChanged, onLater, onBack }: Props) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [err, setErr] = useState("");
+  const { notify } = useShell();
 
   useEffect(() => {
     api.document(docId).then((d) => { setDoc(d); setErr(""); }).catch((e) => setErr((e as Error).message));
@@ -33,7 +33,15 @@ export function DocView({ docId, refreshKey, liveStep, departments, queue, onSen
   if (err) return <div className="card empty"><strong>Sənəd açılmadı</strong>{err}</div>;
   if (!doc) return <DocSkeleton />;
 
-  const reopen = async () => { await api.reopen(doc.id); setDoc(await api.document(doc.id)); onChanged(); };
+  const reopen = async () => {
+    try {
+      await api.reopen(doc.id);
+      setDoc(await api.document(doc.id));
+      onChanged();
+    } catch (e) {
+      notify({ kind: "warn", title: "Geri qaytarılmadı", text: (e as Error).message });
+    }
+  };
 
   if (doc.status === "processing") {
     return (
@@ -82,10 +90,6 @@ function Head({ doc }: { doc: Doc }) {
   );
 }
 
-/**
- * The letter itself, always visible, with the AI's evidence phrases highlighted.
- * For scans, photos and PDFs a toggle shows the original next to the text the AI read from it.
- */
 function Letter({ doc }: { doc: Doc }) {
   const phrases = doc.decision?.evidence ?? [];
   const kind = fileKind(doc).kind;
@@ -140,7 +144,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
   const [err, setErr] = useState("");
   const reqId = useRef(0);
 
-  // New dərkənar from the model when department or executor changes, unless the clerk typed their own.
   const regenerate = (dId: number, xId: number | null) => {
     if (dirty) return;
     const id = ++reqId.current;
@@ -150,13 +153,13 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
       .catch((e) => {
         if (id !== reqId.current) return;
         setDerkState(e instanceof ApiError && e.status === 503 ? "unavailable" : "idle");
-        setDerk(""); // the old draft names the old department / executor
+        setDerk("");
       });
   };
 
   const total = dec?.votes.length ?? 0;
   const top = dec?.scores[0];
-  const optionNames = (dec?.scores ?? []).slice(0, 2).map((s) => s.department);
+  const optionNames = (dec?.scores ?? []).slice(0, 3).map((s) => s.department);
   if (dept && !optionNames.includes(dept.name)) optionNames.push(dept.name);
   const others = departments.filter((d) => d.is_active && !optionNames.includes(d.name));
 
@@ -186,7 +189,6 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
     }
   };
 
-  // Keyboard: 1 / 2 pick the first two options, Ctrl+Enter sends, Esc goes back to the list.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keys.current = (e: KeyboardEvent) => {
@@ -243,6 +245,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
                   <span className="conf" title={`${total} yoxlamadan ${n}-i`} style={{ marginTop: 0 }}>{Math.round(s.share * 100)}%</span>
                 )}
                 <kbd className="opt-key">{idx + 1}</kbd>
+                {s && <span className="opt-bar" style={{ width: `${Math.round(s.share * 100)}%`, background: d.color }} aria-hidden />}
               </button>
             );
           })}
@@ -287,7 +290,7 @@ function Decide({ doc, departments, queue, onSent, onLater, onBack, onReprocesse
         </button>
         <button className="btn btn-ghost btn-block" onClick={onLater}>{hasNext ? "Keç — sonraya saxla" : "Sonraya saxla"}</button>
         {hasNext && <span className="next-note">Göndərəndən sonra növbəti sənəd açılacaq · <b>{queue!.remaining}</b> gözləyir</span>}
-        <span className="hint"><kbd>1</kbd><kbd>2</kbd> şöbə · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> göndər · <kbd>Esc</kbd> siyahı</span>
+        <span className="hint"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> şöbə · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> göndər · <kbd>Esc</kbd> siyahı</span>
       </div>
     </>
   );
