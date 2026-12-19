@@ -193,7 +193,7 @@ def _approve(db: Session, doc: Document, body: ApproveIn) -> None:
     db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=body.executor_id,
                       derkenar_text=body.derkenar_text, decided_by="user"))
     doc.status = "sent"
-    add_event(db, doc.id, body.user, f"Təsdiqləndi və {dept.name} şöbəsinə göndərildi")
+    add_event(db, doc.id, body.user, f"Təsdiqləndi və göndərildi: {dept.name}")
 
 
 @router.post("/{doc_id}/approve")

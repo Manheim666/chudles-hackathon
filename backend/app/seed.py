@@ -338,7 +338,7 @@ def seed(reset: bool = False) -> None:
                 exe = _executor(final, s.get("final_derk", s["derk"]))
                 db.add(Assignment(document_id=doc.id, department_id=final.id, executor_id=exe.id,
                                   derkenar_text=s.get("final_derk", s["derk"]), decided_by="user", decided_at=when))
-                db.add(AuditEvent(document_id=doc.id, actor="Kargüzar", text=f"Təsdiqləndi və {final.name} şöbəsinə göndərildi", time=when))
+                db.add(AuditEvent(document_id=doc.id, actor="Kargüzar", text=f"Təsdiqləndi və göndərildi: {final.name}", time=when))
         db.commit()
     finally:
         db.close()
