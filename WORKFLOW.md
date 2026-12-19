@@ -92,7 +92,7 @@ gh issue edit 7 --remove-label status:in-progress --add-label status:review
 ```
 
 - Start: assign yourself and add `status:in-progress`.
-- Blocked: add `status:blocked` and comment on the issue saying what you wait for and from whom. Mention their GitHub login: `Manheim666`, `AyhanAghayev`, `YunisSadig`, `hajizadaa`.
+- Blocked: add `status:blocked` and comment on the issue saying what you wait for and from whom. Mention their GitHub login: `Manheim666`, `AyhanAghayev`, `YunisSadig`, `hajizadaaa`.
 - Discussion about one task goes in the comments of its issue.
 - Finished: open a PR with `Closes #7` in the body, then swap `status:in-progress` for `status:review`.
 - One task in progress per person.

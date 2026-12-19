@@ -97,7 +97,7 @@ def fetch():
 
 PR_ACTIONS = ("opened", "reopened", "closed", "merged", "ready_for_review")
 ISSUE_ACTIONS = ("opened", "closed", "reopened", "assigned", "labeled")
-ROLES = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaa": "asif-hajizada"}
+ROLES = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaaa": "asif-hajizada"}
 SETTLE = timedelta(minutes=3)
 WINDOW = timedelta(hours=1)
 

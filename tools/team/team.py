@@ -8,7 +8,7 @@ import urllib.request
 from pathlib import Path
 
 API = os.environ.get("NOTION_API", "https://api.notion.com/v1")
-LOGINS = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaa": "asif-hajizada"}
+LOGINS = {"Manheim666": "asif-habilov", "AyhanAghayev": "ayhan", "YunisSadig": "yunis", "hajizadaaa": "asif-hajizada"}
 ROLES = tuple(LOGINS.values())
 KINDS = ("ask", "contract change", "blocker", "FYI")
 
