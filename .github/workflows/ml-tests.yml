@@ -18,6 +18,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install scikit-learn numpy
-      - name: Run router tests
-        run: python -m unittest ml/tests/test_router.py
+        run: pip install scikit-learn numpy joblib fastapi httpx pydantic
+      - name: Run ml tests
+        run: python -m unittest discover ml/tests
