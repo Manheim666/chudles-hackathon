@@ -1,0 +1,42 @@
+import time
+from collections import defaultdict, deque
+from typing import Annotated
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, StringConstraints
+
+from ..config import settings
+
+router = APIRouter(tags=["chat"])
+
+QUESTIONS_PER_MINUTE = 20
+_asked_at: dict[str, deque[float]] = defaultdict(deque)
+
+
+class ChatIn(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+def _too_many(ip: str) -> bool:
+    now = time.monotonic()
+    times = _asked_at[ip]
+    while times and now - times[0] >= 60:
+        times.popleft()
+    if len(times) >= QUESTIONS_PER_MINUTE:
+        return True
+    times.append(now)
+    return False
+
+
+@router.post("/chat")
+async def chat(body: ChatIn, request: Request):
+    if _too_many(request.client.host if request.client else ""):
+        raise HTTPException(429, "Çox sual göndərdiniz. Bir dəqiqə sonra yenidən yoxlayın.")
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            r = await client.post(f"{settings.ml_url}/chat", json={"question": body.question})
+            r.raise_for_status()
+            return r.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın.")
