@@ -105,9 +105,11 @@ class FakeNotion(BaseHTTPRequestHandler):
         if '"note"' in flat:
             rows = [r for r in rows if r["properties"].get("Kind", {}).get("select", {}).get("name") == "note"]
         for f in b.get("filter", {}).get("and", []):
-            after = f.get("created_time", {}).get("after")
-            if after:
-                rows = [r for r in rows if r["created_time"] > after]
+            ct = f.get("created_time", {})
+            if "after" in ct:
+                rows = [r for r in rows if r["created_time"] > ct["after"]]
+            if "on_or_after" in ct:
+                rows = [r for r in rows if r["created_time"] >= ct["on_or_after"]]
         if "does_not_equal" in flat:
             rows = [r for r in rows if r["properties"].get("Status", {}).get("status", {}).get("name") != "Answered"]
         self.reply({"results": rows})
@@ -165,9 +167,35 @@ class TeamNotionTest(unittest.TestCase):
         finally:
             team.config = old
             del os.environ["TEAM_ROLE"]
-        self.assertEqual(len(first), 2)
+        self.assertEqual(first, ["10:00 yunis (note): theme colours agreed", first[1]])
         self.assertTrue(first[1].startswith("OPEN QUESTION"))
         self.assertEqual(second, [])
+
+    def test_hook_reads_github_rows_from_notion(self):
+        FakeNotion.pages.clear()
+        team.call(self.c, "POST", "/pages", {"parent": {"database_id": "act"}, "properties": {
+            "What": {"title": team.rich("PR #7 merged: Add routes")}, "Who": {"select": {"name": "ayhan"}},
+            "Kind": {"select": {"name": "merge"}}, "Details": {"rich_text": team.rich("ayhan -> main. Closes #3")}}})
+        team.note(self.c, "yunis", "same minute note")
+        FakeNotion.pages[1]["created_time"] = FakeNotion.pages[0]["created_time"]
+        rows = team.activity_since(self.c, "yunis", "2026-12-19T00:00:00Z")
+        self.assertEqual([team.fmt_activity(r) for r in rows], ["10:00 ayhan (merge): PR #7 merged: Add routes | ayhan -> main. Closes #3"])
+        os.environ["TEAM_ROLE"] = "asif-habilov"
+        old, team.config = team.config, (lambda: self.c)
+        orig = type(team.CONF).exists
+        type(team.CONF).exists = lambda self: True
+        try:
+            s = {}
+            first = updates.notion_lines(s, False)
+            team.note(self.c, "ayhan", "late note in the same minute")
+            FakeNotion.pages[-1]["created_time"] = FakeNotion.pages[0]["created_time"]
+            second = updates.notion_lines(s, False)
+        finally:
+            type(team.CONF).exists = orig
+            team.config = old
+            del os.environ["TEAM_ROLE"]
+        self.assertEqual(len(first), 2)
+        self.assertEqual(second, ["10:00 ayhan (note): late note in the same minute"])
 
 
 if __name__ == "__main__":
