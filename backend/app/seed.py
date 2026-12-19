@@ -1,7 +1,7 @@
 """Seed departments, executors and FICTIONAL sample documents.
 
 Sample documents carry is_sample=True and their routing decisions are labelled
-model_name="nümunə (seed)". They are mock data so the screens aren't empty on first run,
+model_name="nümunə". They are mock data so the screens aren't empty on first run,
 not model output. Their latency is left at 0, so "Orta emal vaxtı" only ever shows real
 measurements. Run `python -m app.seed --reset` to start over.
 
@@ -320,7 +320,7 @@ def seed(reset: bool = False) -> None:
             db.add(RoutingDecision(
                 document_id=doc.id, suggested_department_id=dept.id, confidence=shares[dept.name],
                 per_department_scores=shares, votes=[], source="classifier", evidence=s["ev"], derkenar_draft=s["derk"],
-                model_name="nümunə (seed)", latency_ms=0, created_at=received,
+                model_name="nümunə", latency_ms=0, created_at=received,
             ))
             db.add(AuditEvent(document_id=doc.id, actor="Sistem", text="Nümunə sənəd əlavə edildi", time=received))
             if s["status"] == "routed":

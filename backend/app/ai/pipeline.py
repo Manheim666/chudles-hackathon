@@ -223,7 +223,8 @@ async def process(doc_id: int) -> None:
                 temperature=0.3, num_predict=200,
             )).strip()
         except AIUnavailable as e:
-            add_event(db, doc.id, "Sistem", f"Dərkənar qaralaması alınmadı: {e}")
+            draft = prompts.derkenar_template(doc.title or "", executor.name if executor else dept.head, main.get("deadline"))
+            add_event(db, doc.id, "Sistem", f"Dərkənar şablondan yazıldı (model cavab vermədi: {e})")
         await _data(doc, "derkenar", derkenar=draft, executor=executor.name if executor else None)
         db.refresh(doc)
         decision.derkenar_draft = draft

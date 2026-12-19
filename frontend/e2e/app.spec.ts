@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const API = "http://localhost:8001";
+const API = `http://localhost:${process.env.E2E_API_PORT ?? 8001}`;
 
 async function staff(request: APIRequestContext) {
   const session = await (await request.post(`${API}/auth/login`, { data: { username: "admin", password: "admin" } })).json();

@@ -29,7 +29,7 @@ SOURCES = {"email": "e-poçt", "scanner": "skaner", "eds": "elektron sənəd sis
            "phone": "telefon", "lms": "tələbə portalı"}
 MAX_UPLOAD_MB = 10
 MAX_TEXT_CHARS = 200_000
-PUBLIC_UPLOADS_PER_MINUTE = 10
+PUBLIC_UPLOADS_PER_MINUTE = 20
 _uploaded_at: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -310,14 +310,13 @@ async def draft_derkenar(doc_id: int, body: DerkenarIn, db: Session = Depends(ge
     if not dept:
         raise HTTPException(400, "Şöbə tapılmadı")
     ex = db.get(Executor, body.executor_id) if body.executor_id else None
+    executor = ex.name if ex else dept.head
+    deadline = doc.deadline.isoformat() if doc.deadline else None
     try:
-        text = await chat(
-            prompts.derkenar_messages(doc.summary or doc.title or "", dept.name, ex.name if ex else dept.head,
-                                      doc.deadline.isoformat() if doc.deadline else None),
-            temperature=0.3, num_predict=200,
-        )
-    except AIUnavailable as e:
-        raise HTTPException(503, f"AI əlçatan deyil: {e}")
+        text = await chat(prompts.derkenar_messages(doc.summary or doc.title or "", dept.name, executor, deadline),
+                          temperature=0.3, num_predict=200)
+    except AIUnavailable:
+        text = prompts.derkenar_template(doc.title or "", executor, deadline)
     return {"derkenar_text": text.strip()}
 
 

@@ -71,7 +71,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [session]);
 
-  const refreshStats = useCallback(() => { api.stats().then(setStats).catch(() => {}); }, []);
+  const signedIn = !!session;
+  const refreshStats = useCallback(() => { if (signedIn) api.stats().then(setStats).catch(() => {}); }, [signedIn]);
 
   const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), []);
   const notify = useCallback<ShellCtx["notify"]>((t) => {

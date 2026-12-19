@@ -221,7 +221,7 @@ def test_reprocess_and_derkenar(c: TestClient):
 
     dept = next(iter(department_ids(c).values()))
     r = c.post(f"/documents/{own['id']}/derkenar", json={"department_id": dept["id"]})
-    assert r.status_code == 503 and "AI" in r.json()["detail"]
+    assert r.status_code == 200 and "icrasını təmin edin" in r.json()["derkenar_text"], r.json()
     assert c.post(f"/documents/{own['id']}/derkenar", json={"department_id": 999999}).status_code == 400
     r = c.post("/documents", files={"file": ("yenidən.txt", "Faylın əsl mətni".encode(), "text/plain")})
     file_doc = wait_until_processed(c, r.json()["id"])
@@ -230,7 +230,7 @@ def test_reprocess_and_derkenar(c: TestClient):
         db.commit()
     assert c.post(f"/documents/{file_doc['id']}/reprocess").json() == {"ok": True}
     assert wait_until_processed(c, file_doc["id"])["text"] == "Faylın əsl mətni"
-    print("ok  reprocess: samples refused, own documents rerun, files read again; dərkənar draft is 503 when the model is down")
+    print("ok  reprocess: samples refused, own documents rerun, files read again; dərkənar falls back to a template when the model is down")
 
 
 def test_departments_and_settings_need_admin(c: TestClient):
