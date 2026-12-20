@@ -132,10 +132,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={{ search, setSearch, stats, refreshStats, health, notify }}>
       <div className="app">
         <aside className="side">
-          <Link href="/" className="logo" aria-label="Sənəd Yönləndir — ana səhifə">
+          <Link href="/" className="logo" aria-label="sendr. — ana səhifə">
             <LogoMark size={40} tone="natural" />
             <span className="logo-text">
-              <b>Sənəd Yönləndir</b>
+              <b>sendr.</b>
               <span>Bakı Dövlət Universiteti</span>
             </span>
           </Link>
