@@ -43,6 +43,7 @@ class Settings:
     imap_password: str = os.getenv("IMAP_PASSWORD", "")
     imap_folder: str = os.getenv("IMAP_FOLDER", "INBOX")
     imap_limit: int = int(os.getenv("IMAP_LIMIT", "20"))
+    mail_poll_seconds: int = int(os.getenv("MAIL_POLL_SECONDS", "30"))
     jwt_secret: str = field(default_factory=_jwt_secret)
     jwt_ttl_minutes: int = int(os.getenv("JWT_TTL_MINUTES", "480"))
     cors_origins: list[str] = field(default_factory=lambda: _list(os.getenv("CORS_ORIGINS", "http://localhost:3000")))
