@@ -26,7 +26,7 @@ The service loads `ml/models/router.joblib` (or the path in `ROUTER_BUNDLE`). Th
 
 ## Contract (C2)
 
-`POST /classify` with body `{"text": "...", "images": []}`. `text` may be up to 200 000 characters; `images` holds up to 4 base64 page images and is used only when `text` is empty. A request with neither returns 422.
+`POST /classify` with body `{"text": "...", "images": []}`. `text` may be up to 200 000 characters; `images` holds up to 4 base64 page images and is used only when `text` is empty. A request with neither returns 422. Optional `classifier_threshold` and `llm_threshold` (0 to 1) replace the bundle's thresholds for that request; the backend sends the values the admin saved in "Tənzimləmələr". `GET /health` returns the bundle's own thresholds as the defaults.
 
 ```json
 {

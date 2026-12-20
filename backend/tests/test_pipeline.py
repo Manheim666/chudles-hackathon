@@ -27,7 +27,7 @@ from app.ai import intake, pipeline  # noqa: E402
 from app.routers import chat as chat_router  # noqa: E402
 from app.ai.ollama_client import AIUnavailable  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
-from app.models import AuditEvent, Document  # noqa: E402
+from app.models import AppConfig, AuditEvent, Document  # noqa: E402
 from app.seed import seed  # noqa: E402
 
 UMUMI, MALIYYE = "Ümumi şöbə", "Maliyyə departamenti"
@@ -52,6 +52,14 @@ def make_stub(main_dept: str = MALIYYE, fail: bool = False):
 
 
 current_doc: list[int] = [0]
+
+
+def set_config(**values):
+    db = SessionLocal()
+    db.query(AppConfig).delete()
+    db.add_all([AppConfig(key=k, value=v) for k, v in values.items()])
+    db.commit()
+    db.close()
 
 
 def status_now() -> str:
@@ -171,6 +179,37 @@ async def main():
     assert r["status"] == "pending_review" and not r["assigned"] and r["dept"] == UMUMI and r["source"] == "llm", r
     assert r["last_event"] == f"Təklif: {UMUMI} — yoxlamaya göndərildi", r
     print("ok  needs_review -> review queue with ML suggestion")
+
+    fake_ml.reply["classify"] = ok_reply
+    set_config(classifier_threshold=0.8, llm_threshold=0.95)
+    await run(new_doc(text), *make_stub())
+    assert fake_ml.requests == [{"text": text, "images": [], "classifier_threshold": 0.8, "llm_threshold": 0.95}], fake_ml.requests
+    print("ok  thresholds chosen by the admin are sent with every classify call")
+
+    set_config(auto_routing=False)
+    r = await run(new_doc(text), *make_stub())
+    assert r["status"] == "pending_review" and r["dept"] == UMUMI and not r["assigned"], r
+    assert "avtomatik yönləndirmə söndürülüb" in r["events"], r
+    print("ok  auto-routing off -> a sure ML answer still waits for the clerk")
+
+    set_config(always_review=["UMUMI"])
+    r = await run(new_doc(text), *make_stub())
+    assert r["status"] == "pending_review" and "həmişə yoxlanılır" in r["events"], r
+    set_config(always_review=["MALIYYE"])
+    r = await run(new_doc(text), *make_stub())
+    assert r["status"] == "routed", r
+    print("ok  always-review department -> clerk; other departments still auto-routed")
+
+    set_config(ai_fields=False)
+    r = await run(new_doc(text), *make_stub())
+    assert r["status"] == "routed" and r["step"] == "done" and extraction_calls == [], (r, extraction_calls)
+    assert r["draft"] and r["assigned_derkenar"] == r["draft"] and "şablondan" in r["events"], r
+    fake_ml.status_before, fake_ml.reply["status"] = fake_ml.reply["status"], 500
+    r = await run(new_doc(text), *make_stub())
+    fake_ml.reply["status"] = fake_ml.status_before
+    assert r["status"] == "pending_review" and extraction_calls == [] and r["step"] == "failed", r
+    set_config()
+    print("ok  AI fields off -> no LLM extraction, template dərkənar; ML down still goes to review")
 
     fake_ml.reply["classify"] = {**ok_reply, "label": "YOXDUR"}
     r = await run(new_doc(text), *make_stub())

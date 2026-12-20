@@ -81,7 +81,9 @@ export type UserIn = { username: string; name: string; role: Role; unit: string;
 export type UserPatch = Partial<Omit<UserIn, "username"> & { is_active: boolean }>;
 export type ExecutorIn = { id?: number; name: string; title: string };
 export type DepartmentIn = Partial<Pick<Department, "name" | "description" | "keywords" | "head" | "color" | "is_active">> & { executors?: ExecutorIn[] };
-export type AppSettings = { model_name: string };
+export type Thresholds = { classifier_threshold: number | null; llm_threshold: number | null };
+export type Workflow = { auto_routing: boolean; always_review: string[]; ai_fields: boolean; chat_enabled: boolean };
+export type AppSettings = Thresholds & Workflow & { model_name: string; defaults: Thresholds };
 export type Health = { api: boolean; ollama: boolean; model: string; model_available: boolean };
 export type Filter = {
   department: string | null;
@@ -180,6 +182,7 @@ export const api = {
   stats: (period = "7d") => req<Stats>(`/stats?period=${period}`),
   log: (limit = 100) => req<LogEvent[]>(`/admin/log?limit=${limit}`),
   settings: () => req<AppSettings>("/settings"),
+  saveSettings: (body: Partial<Thresholds & Workflow>) => req<AppSettings>("/settings", { ...json(body), method: "PUT" }),
   updateDepartment: (id: number, body: DepartmentIn) =>
     req<Department>(`/departments/${id}`, { ...json(body), method: "PATCH" }),
   createDepartment: (body: DepartmentIn & { name: string }) => req<Department>("/departments", json(body)),
@@ -236,6 +239,15 @@ export type ChatAnswer = { answer: string; found: boolean; sources: ChatSource[]
 
 export const CHAT_OFFLINE = "Çatbot hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın.";
 export const CHAT_TIMEOUT_MS = 35_000;
+
+export async function chatEnabled(): Promise<boolean> {
+  try {
+    const r = await fetch(API + "/chat/status");
+    return r.ok ? ((await r.json()) as { enabled: boolean }).enabled : true;
+  } catch {
+    return true;
+  }
+}
 
 export async function askChatbot(question: string, signal?: AbortSignal): Promise<ChatAnswer> {
   const timeout = AbortSignal.timeout(CHAT_TIMEOUT_MS);

@@ -36,6 +36,21 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.client.post("/classify", json={"text": ""}).status_code, 422)
         self.assertEqual(self.client.post("/classify", json={"text": "  ", "images": []}).status_code, 422)
 
+    def test_admin_thresholds_replace_the_bundle_defaults_for_one_request(self):
+        import service
+        real, seen = service.route, []
+        service.route = lambda bundle, text: seen.append(bundle) or {"label": "KADRLAR", "confidence": 0.6,
+                                                                     "source": "classifier", "needs_review": False, "top_k": []}
+        try:
+            self.client.post("/classify", json={"text": "məzuniyyət", "classifier_threshold": 0.8, "llm_threshold": 0.9})
+            self.client.post("/classify", json={"text": "məzuniyyət"})
+        finally:
+            service.route = real
+        self.assertEqual((seen[0]["classifier_threshold"], seen[0]["llm_threshold"]), (0.8, 0.9))
+        self.assertEqual(seen[1]["classifier_threshold"], 0.5)
+        self.assertEqual(self.client.post("/classify", json={"text": "x", "llm_threshold": 1.5}).status_code, 422)
+        self.assertEqual(self.client.get("/health").json()["classifier_threshold"], 0.5)
+
     def test_images_without_text_go_to_the_vision_route(self):
         import service
         real = service.route_images

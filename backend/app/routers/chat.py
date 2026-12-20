@@ -3,10 +3,14 @@ from collections import defaultdict, deque
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, StringConstraints
 
+from sqlalchemy.orm import Session
+
 from ..config import settings
+from ..db import get_db
+from ..services import app_config
 
 router = APIRouter(tags=["chat"])
 
@@ -30,8 +34,18 @@ def _too_many(ip: str) -> bool:
     return False
 
 
+CHAT_DISABLED = "Çatbot hazırda söndürülüb."
+
+
+@router.get("/chat/status")
+def chat_status(db: Session = Depends(get_db)):
+    return {"enabled": app_config(db)["chat_enabled"]}
+
+
 @router.post("/chat")
-async def chat(body: ChatIn, request: Request):
+async def chat(body: ChatIn, request: Request, db: Session = Depends(get_db)):
+    if not app_config(db)["chat_enabled"]:
+        raise HTTPException(503, CHAT_DISABLED)
     if _too_many(request.client.host if request.client else ""):
         raise HTTPException(429, "Çox sual göndərdiniz. Bir dəqiqə sonra yenidən yoxlayın.")
     try:

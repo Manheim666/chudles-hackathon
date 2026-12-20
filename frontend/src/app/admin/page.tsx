@@ -6,7 +6,7 @@ import { Glide } from "@/components/Glide";
 import { Icon } from "@/components/Icon";
 import { useShell } from "@/components/Shell";
 import { ListSkeleton } from "@/components/Skeleton";
-import { api, fmtDate, fmtClock, type AppSettings, type Department, type ExecutorIn, type LogEvent, type Stats, type User } from "@/lib/api";
+import { api, fmtDate, fmtClock, type AppSettings, type Department, type Thresholds, type Workflow, type ExecutorIn, type LogEvent, type Stats, type User } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { readSession, roleLabel, subscribeSession, type Role } from "@/lib/session";
 import { countdown, deptIcon, ink, tint } from "@/lib/ui";
@@ -79,19 +79,114 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+const THRESHOLD_FIELDS: [keyof Thresholds, string, number][] = [
+  ["classifier_threshold", "Təsnifatçı (TF-IDF + LR)", 50],
+  ["llm_threshold", "LLM (gemma4)", 99],
+];
+const WORKFLOW_SWITCHES: ["auto_routing" | "ai_fields" | "chat_enabled", string, string][] = [
+  ["auto_routing", "Avtomatik yönləndirmə", "Söndürüləndə hər sənəd kargüzarın yoxlamasına düşür, AI yalnız şöbə təklif edir."],
+  ["ai_fields", "Sahələr və dərkənar AI ilə", "Söndürüləndə göndərən, tarix və xülasə çıxarılmır, dərkənar şablondan yazılır. Şöbə seçiminə təsir etmir."],
+  ["chat_enabled", "LMS çatbotu", "Söndürüləndə tələbə portalında çatbot görünmür."],
+];
+const MIN_PERCENT = 50;
+const MAX_PERCENT = 99;
+const toPercent = (v: number) => Math.round(v * 100);
+const defaultOf = (s: AppSettings, key: keyof Thresholds, fallback: number) =>
+  s.defaults[key] == null ? fallback : toPercent(s.defaults[key]!);
+const currentOf = (s: AppSettings, key: keyof Thresholds, fallback: number) =>
+  s[key] == null ? defaultOf(s, key, fallback) : toPercent(s[key]!);
+const formFrom = (s: AppSettings) =>
+  Object.fromEntries(THRESHOLD_FIELDS.map(([k, , fallback]) => [k, currentOf(s, k, fallback)])) as Record<keyof Thresholds, number>;
+
 function SettingsTab() {
-  const { health } = useShell();
+  const { health, notify } = useShell();
   const [s, setS] = useState<AppSettings | null>(null);
+  const [form, setForm] = useState<Record<keyof Thresholds, number>>({ classifier_threshold: 50, llm_threshold: 99 });
+  const [saving, setSaving] = useState(false);
+  const load = (next: AppSettings) => {
+    setS(next);
+    setForm(formFrom(next));
+  };
   useEffect(() => {
-    api.settings().then(setS).catch(() => setS(null));
+    api.settings().then((next) => { setS(next); setForm(formFrom(next)); }).catch(() => setS(null));
   }, []);
+
+  const changed = s !== null && THRESHOLD_FIELDS.some(([k, , fallback]) => form[k] !== currentOf(s, k, fallback));
+  const [depts, setDepts] = useState<Department[]>([]);
+  useEffect(() => { api.departments().then(setDepts).catch(() => setDepts([])); }, []);
+  const save = async (body: Partial<Thresholds & Workflow>) => {
+    const before = s;
+    if (before) setS({ ...before, ...body });
+    setSaving(true);
+    try {
+      load(await api.saveSettings(body));
+      notify({ kind: "ok", title: "Saxlanıldı", text: "Yeni daxil olan sənədlərə tətbiq olunacaq." });
+    } catch (e) {
+      if (before) setS(before);
+      notify({ kind: "warn", title: "Saxlanmadı", text: (e as Error).message });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="admin-grid">
       <section className="card admin-card">
-        <div className="label">Avtomatik yönləndirmə</div>
-        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Təsnifatçı əmin olduqda sənəd yoxlamasız şöbəyə göndərilir. Əmin olmadıqda sənəd yoxlama növbəsinə düşür.</p>
+        <div className="label">Avtomatik yönləndirmə eşikləri</div>
+        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Əminlik eşikdən aşağı olanda sənəd növbəti pilləyə keçir: təsnifatçıdan LLM-ə, LLM-dən kargüzarın yoxlama növbəsinə. Eşik yüksək olduqca yoxlamaya daha çox sənəd düşür, aşağı olduqca daha çox sənəd özü gedir, amma səhv ehtimalı artır. Dəyişiklik yeni sənədlərə tətbiq olunur.</p>
+        {s && (
+          <form style={{ marginTop: 16, display: "grid", gap: 18 }}
+            onSubmit={(e) => { e.preventDefault(); void save({ classifier_threshold: form.classifier_threshold / 100, llm_threshold: form.llm_threshold / 100 }); }}>
+            {THRESHOLD_FIELDS.map(([key, title, fallback]) => (
+              <label key={key} className="st-field">
+                <span style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                  {title}
+                  <output style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums", color: "var(--primary)" }}>{form[key]}%</output>
+                </span>
+                <input type="range" min={MIN_PERCENT} max={MAX_PERCENT} step={1} value={form[key]} style={{ width: "100%", accentColor: "var(--primary)" }}
+                  aria-valuetext={`${form[key]}%`} onChange={(e) => setForm((f) => ({ ...f, [key]: Number(e.target.value) }))} />
+                <span className="field-note" style={{ justifyContent: "space-between" }}>
+                  <span>{MIN_PERCENT}%</span><span>Standart: {defaultOf(s, key, fallback)}%</span><span>{MAX_PERCENT}%</span>
+                </span>
+              </label>
+            ))}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="btn btn-primary" type="submit" disabled={saving || !changed}>Saxla</button>
+              <button className="btn btn-ghost" type="button" disabled={saving || (s.classifier_threshold === null && s.llm_threshold === null)}
+                onClick={() => void save({ classifier_threshold: null, llm_threshold: null })}>Standarta qaytar</button>
+            </div>
+          </form>
+        )}
       </section>
+      {s && (
+        <section className="card admin-card">
+          <div className="label">İş axını</div>
+          <div style={{ display: "grid", gap: 14, marginTop: 4 }}>
+            {WORKFLOW_SWITCHES.map(([key, title, note]) => (
+              <label key={key} style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px", cursor: "pointer" }}>
+                <input type="checkbox" className="cbx" style={{ marginTop: 3 }} checked={s[key]} disabled={saving}
+                  onChange={(e) => void save({ [key]: e.target.checked })} />
+                <span style={{ fontWeight: 500, fontSize: 14 }}>{title}</span>
+                <span />
+                <span className="muted" style={{ fontSize: 13 }}>{note}</span>
+              </label>
+            ))}
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }} disabled={saving || !s.auto_routing}>
+              <legend style={{ fontWeight: 500, fontSize: 14, padding: 0 }}>Həmişə yoxlanılan şöbələr</legend>
+              <p className="muted" style={{ margin: "2px 0 8px", fontSize: 13 }}>Bu şöbələrin sənədləri AI əmin olsa belə kargüzarın yoxlamasına düşür.</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }}>
+                {depts.filter((d) => d.code && d.is_active).map((d) => (
+                  <label key={d.id} style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13.5, cursor: "pointer" }}>
+                    <input type="checkbox" className="cbx" checked={s.always_review.includes(d.code!)}
+                      onChange={(e) => void save({ always_review: e.target.checked ? [...s.always_review, d.code!] : s.always_review.filter((c) => c !== d.code) })} />
+                    {d.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        </section>
+      )}
       <section className="card admin-card">
         <div className="label">AI vəziyyəti</div>
         <dl className="admin-dl">
