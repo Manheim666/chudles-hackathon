@@ -26,9 +26,14 @@ app = FastAPI(title="Chudles ML service")
 bundle = joblib.load(BUNDLE_PATH)
 
 
+THRESHOLDS = ("classifier_threshold", "llm_threshold")
+
+
 class ClassifyRequest(BaseModel):
     text: str = Field("", max_length=200_000)
     images: list[str] = Field(default_factory=list, max_length=4)
+    classifier_threshold: float | None = Field(None, ge=0, le=1)
+    llm_threshold: float | None = Field(None, ge=0, le=1)
 
     @model_validator(mode="after")
     def text_or_images(self):
@@ -40,7 +45,9 @@ class ClassifyRequest(BaseModel):
 @app.post("/classify")
 def classify(request: ClassifyRequest):
     text = request.text.strip()
-    result = route(bundle, normalize(text)) if text else route_images(bundle, request.images)
+    chosen = {k: v for k in THRESHOLDS if (v := getattr(request, k)) is not None}
+    active = {**bundle, **chosen}
+    result = route(active, normalize(text)) if text else route_images(active, request.images)
     return {**result, "name": NAMES.get(result["label"], result["label"]), "model_version": bundle.get("commit", "")}
 
 
@@ -92,4 +99,5 @@ def health():
             llm = "up"
     except OSError:
         llm = "down"
-    return {"status": "ok", "model_version": bundle.get("commit", ""), "llm": llm}
+    return {"status": "ok", "model_version": bundle.get("commit", ""), "llm": llm,
+            **{k: bundle.get(k) for k in THRESHOLDS}}

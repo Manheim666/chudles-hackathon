@@ -115,6 +115,12 @@ class AuditEvent(Base):
 
 
 
+class AppConfig(Base):
+    __tablename__ = "app_config"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[object] = mapped_column(JSON)
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)

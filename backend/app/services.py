@@ -4,7 +4,11 @@ from datetime import date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import AuditEvent, Correction, Department, Document
+from .models import AppConfig, AuditEvent, Correction, Department, Document
+
+ROUTING_THRESHOLDS = ("classifier_threshold", "llm_threshold")
+CONFIG_DEFAULTS: dict = {"classifier_threshold": None, "llm_threshold": None, "auto_routing": True,
+                         "always_review": [], "ai_fields": True, "chat_enabled": True}
 
 
 def add_event(db: Session, doc_id: int, actor: str, text: str) -> None:
@@ -14,6 +18,15 @@ def add_event(db: Session, doc_id: int, actor: str, text: str) -> None:
 def next_intake_number(db: Session) -> str:
     last = db.scalar(select(func.max(Document.id))) or 0
     return f"DX-{1001 + last}"
+
+
+def app_config(db: Session) -> dict:
+    saved = {c.key: c.value for c in db.scalars(select(AppConfig).where(AppConfig.key.in_(CONFIG_DEFAULTS)))}
+    return {**CONFIG_DEFAULTS, **saved}
+
+
+def routing_thresholds(config: dict) -> dict[str, float]:
+    return {k: config[k] for k in ROUTING_THRESHOLDS if config[k] is not None}
 
 
 def active_departments(db: Session) -> list[Department]:

@@ -243,6 +243,7 @@ def test_departments_and_settings_need_admin(c: TestClient):
     assert c.patch(f"/departments/{dept_id}", json={"head": "x"}, headers=clerk).status_code == 403
     assert c.get("/settings", headers={"Authorization": ""}).status_code == 401
     assert c.get("/settings", headers=clerk).status_code == 403
+    assert c.put("/settings", json={"llm_threshold": 0.5}, headers=clerk).status_code == 403
     print("ok  departments + settings: create, edit and settings refused without an admin token")
 
 
@@ -275,9 +276,24 @@ def _departments_and_settings(c: TestClient):
         assert db.scalar(select(User.unit).where(User.username == "testclerk")) == "Test şöbəsi 2", "rename keeps clerks in their unit"
 
     assert c.patch(f"/departments/{created['id']}", json={"code": "HACK"}).json()["code"] is None
-    assert c.put("/settings", json={"auto_route_threshold": 90}).status_code == 405
-    assert set(c.get("/settings").json()) == {"model_name"}
-    print("ok  departments + settings: create, duplicate, patch, code read-only, threshold gone")
+    start = c.get("/settings").json()
+    assert set(start) == {"model_name", "classifier_threshold", "llm_threshold", "auto_routing", "always_review",
+                          "ai_fields", "chat_enabled", "defaults"}, start
+    assert (start["auto_routing"], start["always_review"], start["ai_fields"], start["chat_enabled"]) == (True, [], True, True)
+    assert start["classifier_threshold"] is None and start["llm_threshold"] is None, start
+    saved = c.put("/settings", json={"classifier_threshold": 0.7, "llm_threshold": 0.95}).json()
+    assert (saved["classifier_threshold"], saved["llm_threshold"]) == (0.7, 0.95), saved
+    assert c.put("/settings", json={"classifier_threshold": 1.2}).status_code == 422
+    assert c.put("/settings", json={"llm_threshold": 0.4}).status_code == 422
+    reset = c.put("/settings", json={"classifier_threshold": None, "llm_threshold": 0.9}).json()
+    assert (reset["classifier_threshold"], reset["llm_threshold"]) == (None, 0.9), reset
+    flags = c.put("/settings", json={"auto_routing": False, "always_review": ["MALIYYE", "ELM", "ELM"], "ai_fields": False}).json()
+    assert (flags["auto_routing"], flags["always_review"], flags["ai_fields"], flags["llm_threshold"]) == (False, ["ELM", "MALIYYE"], False, 0.9), flags
+    assert c.put("/settings", json={"always_review": ["YOXDUR"]}).status_code == 422
+    c.put("/settings", json={"auto_routing": True, "always_review": [], "ai_fields": True, "llm_threshold": None})
+    after = c.get("/settings").json()
+    assert (after["auto_routing"], after["always_review"], after["ai_fields"], after["llm_threshold"]) == (True, [], True, None), after
+    print("ok  departments + settings: create, duplicate, patch, code read-only, thresholds saved, checked and reset")
 
 
 def test_stats_and_log(c: TestClient):
@@ -451,6 +467,14 @@ def test_chat(c: TestClient):
     fake_ml.reply["chat"], answer = not_found, fake_ml.reply["chat"]
     assert c.post("/chat", json=question).json() == not_found
     fake_ml.reply["chat"] = answer
+
+    assert c.get("/chat/status").json() == {"enabled": True}
+    c.put("/settings", json={"chat_enabled": False}, headers=auth_header(c))
+    r = c.post("/chat", json=question)
+    assert r.status_code == 503 and r.json()["detail"] == "Çatbot hazırda söndürülüb.", r.text
+    assert c.get("/chat/status", headers={"Authorization": ""}).json() == {"enabled": False}
+    c.put("/settings", json={"chat_enabled": True}, headers=auth_header(c))
+    assert c.post("/chat", json=question).status_code == 200
 
     for bad in [{"question": ""}, {"question": "   "}, {"question": "a" * 1001}, {}]:
         assert c.post("/chat", json=bad).status_code == 422, bad

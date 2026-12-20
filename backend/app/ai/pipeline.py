@@ -16,7 +16,7 @@ from pathlib import Path
 from ..config import settings
 from ..db import SessionLocal
 from ..models import Assignment, Document, RoutingDecision
-from ..services import active_departments, add_event, parse_date, serialize_document
+from ..services import active_departments, add_event, app_config, parse_date, routing_thresholds, serialize_document
 from ..ws import hub
 from . import intake, prompts
 from .ollama_client import AIUnavailable, chat, chat_json
@@ -86,10 +86,10 @@ async def _data(doc: Document, step: str, **data) -> None:
     await hub.broadcast({"type": "processing_data", "document_id": doc.id, "step": step, "data": data})
 
 
-async def classify(text: str, images: list[str]) -> dict | None:
+async def classify(text: str, images: list[str], thresholds: dict[str, float]) -> dict | None:
     try:
         async with httpx.AsyncClient(timeout=ML_TIMEOUT_S) as client:
-            r = await client.post(f"{settings.ml_url}/classify", json={"text": text, "images": images})
+            r = await client.post(f"{settings.ml_url}/classify", json={"text": text, "images": images, **thresholds})
             r.raise_for_status()
             return r.json()
     except (httpx.HTTPError, ValueError) as e:
@@ -113,7 +113,16 @@ def _extraction_messages(depts, text: str, images: list[str]) -> list[dict]:
     return [system, {"role": "user", "content": "Sənəd şəkildədir. Onu diqqətlə oxu.", "images": images}]
 
 
-def _decide(db, doc: Document, dept, ml: dict, note: str | None, evidence: list[str], latency_ms: int) -> RoutingDecision:
+def _review_reason(dept, config: dict) -> str | None:
+    if not config["auto_routing"]:
+        return f"Təklif: {dept.name} — avtomatik yönləndirmə söndürülüb, yoxlamaya göndərildi"
+    if dept.code in config["always_review"]:
+        return f"Təklif: {dept.name} — bu şöbənin sənədləri həmişə yoxlanılır"
+    return None
+
+
+def _decide(db, doc: Document, dept, ml: dict, note: str | None, evidence: list[str], latency_ms: int,
+            config: dict) -> RoutingDecision:
     confidence = float(ml.get("confidence") or 0.0) if note is None else 0.0
     names_by_code = {d.code: d.name for d in active_departments(db) if d.code}
     scores = {names_by_code[t["label"]]: t["confidence"] for t in ml.get("top_k", []) if t.get("label") in names_by_code}
@@ -123,7 +132,8 @@ def _decide(db, doc: Document, dept, ml: dict, note: str | None, evidence: list[
         model_name=f"router {ml.get('model_version', '')}".strip(), latency_ms=latency_ms,
     )
     db.add(decision)
-    if note is None and ml.get("needs_review") is False:
+    held = _review_reason(dept, config)
+    if note is None and ml.get("needs_review") is False and held is None:
         executor = dept.executors[0] if dept.executors else None
         doc.status = "routed"
         db.add(Assignment(document_id=doc.id, department_id=dept.id, executor_id=executor.id if executor else None,
@@ -131,7 +141,7 @@ def _decide(db, doc: Document, dept, ml: dict, note: str | None, evidence: list[
         add_event(db, doc.id, "AI", f"Avtomatik yönləndirildi: {dept.name} ({round(confidence * 100)}%)")
     else:
         doc.status = "pending_review"
-        add_event(db, doc.id, "AI", note or f"Təklif: {dept.name} — yoxlamaya göndərildi")
+        add_event(db, doc.id, "AI", note or held or f"Təklif: {dept.name} — yoxlamaya göndərildi")
     return decision
 
 
@@ -173,7 +183,8 @@ async def process(doc_id: int) -> None:
         await _data(doc, "ocr", text=doc.text[:MAX_CHARS], is_image=bool(images))
 
         await _step(db, doc, "classify")
-        ml = await classify(doc.text, page_images) or {}
+        config = app_config(db)
+        ml = await classify(doc.text, page_images, routing_thresholds(config)) or {}
         label = ml.get("label")
         dept = next((d for d in depts if d.code and d.code == label), None)
         if not ml:
@@ -185,8 +196,20 @@ async def process(doc_id: int) -> None:
         await _data(doc, "classify", label=label, confidence=float(ml.get("confidence") or 0.0) if note is None else 0.0,
                     source=ml.get("source"))
         if dept is not None:
-            decision = _decide(db, doc, dept, ml, None, [], int((time.perf_counter() - t0) * 1000))
+            decision = _decide(db, doc, dept, ml, None, [], int((time.perf_counter() - t0) * 1000), config)
             await _announce(db, doc)
+
+        if not config["ai_fields"]:
+            if decision is None:
+                raise AIUnavailable(note or "ML xidməti şöbəni təyin etmədi")
+            executor = dept.executors[0] if dept.executors else None
+            decision.derkenar_draft = prompts.derkenar_template(doc.title or "", executor.name if executor else dept.head, None)
+            if doc.assignment and doc.assignment.decided_by == "ai" and not doc.assignment.derkenar_text:
+                doc.assignment.derkenar_text = decision.derkenar_draft
+            add_event(db, doc.id, "Sistem", "Sahələrin AI ilə çıxarılması söndürülüb — dərkənar şablondan yazıldı")
+            doc.processing_step, doc.error = "done", None
+            await _announce(db, doc)
+            return
 
         await _step(db, doc, "extract")
         main = await chat_json(_extraction_messages(depts, doc.text, page_images), prompts.extraction_schema(names),
@@ -204,7 +227,7 @@ async def process(doc_id: int) -> None:
             dept = next((d for d in depts if d.name == main.get("department")), None)
             if dept is None:
                 raise AIUnavailable("Model naməlum şöbə qaytardı")
-            decision = _decide(db, doc, dept, ml, note, evidence, int((time.perf_counter() - t0) * 1000))
+            decision = _decide(db, doc, dept, ml, note, evidence, int((time.perf_counter() - t0) * 1000), config)
         decision.evidence = evidence
         db.commit()
         await _data(doc, "extract", text=doc.text[:MAX_CHARS], fields={

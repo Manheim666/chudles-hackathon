@@ -1,6 +1,7 @@
 from collections import Counter
 from datetime import date, datetime, timedelta
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
@@ -10,8 +11,8 @@ from ..ai import prompts
 from ..ai.ollama_client import AIUnavailable, chat_json, health
 from ..config import settings
 from ..db import get_db
-from ..models import Assignment, AuditEvent, Correction, Department, Document, Executor, User
-from ..services import active_departments, serialize_document
+from ..models import AppConfig, Assignment, AuditEvent, Correction, Department, Document, Executor, User
+from ..services import ROUTING_THRESHOLDS, active_departments, app_config, serialize_document
 from .auth import require_admin, require_user
 
 router = APIRouter(tags=["admin"])
@@ -107,9 +108,51 @@ def _replace_executors(d: Department, wanted: list[ExecutorIn], db: Session) -> 
             d.executors.append(Executor(name=e.name.strip(), title=e.title.strip()))
 
 
+class SettingsIn(BaseModel):
+    classifier_threshold: float | None = Field(None, ge=0.5, le=0.99)
+    llm_threshold: float | None = Field(None, ge=0.5, le=0.99)
+    auto_routing: bool | None = None
+    always_review: list[str] | None = Field(None, max_length=50)
+    ai_fields: bool | None = None
+    chat_enabled: bool | None = None
+
+
+async def _model_defaults() -> dict:
+    try:
+        async with httpx.AsyncClient(timeout=3) as client:
+            ml = (await client.get(f"{settings.ml_url}/health")).json()
+    except (httpx.HTTPError, ValueError):
+        ml = {}
+    return {k: ml.get(k) for k in ROUTING_THRESHOLDS}
+
+
+async def _settings_out(db: Session) -> dict:
+    return {"model_name": settings.model_name, **app_config(db), "defaults": await _model_defaults()}
+
+
 @router.get("/settings", dependencies=[Depends(require_admin)])
-def get_settings():
-    return {"model_name": settings.model_name}
+async def get_settings(db: Session = Depends(get_db)):
+    return await _settings_out(db)
+
+
+@router.put("/settings", dependencies=[Depends(require_admin)])
+async def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
+    if body.always_review is not None:
+        codes = {d.code for d in db.scalars(select(Department)) if d.code}
+        unknown = sorted(set(body.always_review) - codes)
+        if unknown:
+            raise HTTPException(422, f"Naməlum şöbə kodu: {', '.join(unknown)}")
+    for key in body.model_fields_set:
+        value, row = getattr(body, key), db.get(AppConfig, key)
+        if value is None and key not in ROUTING_THRESHOLDS:
+            continue
+        if value is None:
+            if row is not None:
+                db.delete(row)
+        else:
+            db.merge(AppConfig(key=key, value=sorted(set(value)) if key == "always_review" else value))
+    db.commit()
+    return await _settings_out(db)
 
 
 @router.get("/health")
