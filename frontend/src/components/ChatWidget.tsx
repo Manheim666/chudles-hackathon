@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { askChatbot, type ChatSource } from "@/lib/api";
+import { askChatbot, chatEnabled, type ChatSource } from "@/lib/api";
 
 type Msg = { from: "bot" | "user"; text: string; sources?: ChatSource[]; muted?: boolean; failed?: string };
 
@@ -26,6 +26,8 @@ export function ChatWidget() {
   const [cold, setCold] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => { void chatEnabled().then(setEnabled); }, []);
 
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [msgs, busy, slow]);
@@ -66,6 +68,7 @@ export function ChatWidget() {
     ask(question);
   }
 
+  if (!enabled) return null;
   return (
     <div className="chat-widget" onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
       {open && (
