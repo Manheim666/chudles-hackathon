@@ -4,20 +4,18 @@ This page is for everyone on the team, including people new to Claude Code. It s
 
 Two things to know first:
 
-- Claude follows `CLAUDE.md`. It already knows our roles, how we use GitHub issues and Notion, the git rules, and that it must ask you before choosing between options. You do not need to repeat those in every prompt.
-- On Windows, type `python` wherever this page says `python3`.
+- Claude follows `CLAUDE.md`. It already knows our roles, how we use GitHub issues, the git rules, and that it must ask you before choosing between options. You do not need to repeat those in every prompt.
 
-## Five team commands
+## Four team commands
 
 These live in `.claude/commands/`. Type them in Claude Code like any slash command.
 
 | Command | What it does |
 |---|---|
-| `/start-task 12` | Reads issue #12, assigns it to you and labels it `status:in-progress`, reads open Notion questions for your role and recent activity, tells you the goal and "done", asks you to choose between options, then proposes a plan. No code yet. |
+| `/start-task 12` | Reads issue #12, assigns it to you and labels it `status:in-progress`, reads recent GitHub activity and open questions for you, tells you the goal and "done", asks you to choose between options, then proposes a plan. No code yet. |
 | `/finish-task 12` | Runs the checks that exist, shows the diff, asks you before commit, push and PR, then moves the issue to `status:review`. |
-| `/ask-team <question>` | Picks the right teammate, shows you the exact Notion Questions row, and adds it after your yes. |
 | `/sync` | Pulls the latest `main` into your branch and walks you through conflicts one file at a time. |
-| `/updates` | Shows recent GitHub activity and open Notion questions for you, and says what matters for your current task. |
+| `/updates` | Shows recent GitHub activity and open questions for you, and says what matters for your current task. |
 
 A normal task is: `/start-task`, work, `/finish-task`, `/clear`. Run `/sync` after the lead merges something. Run `/updates` when you come back from a break. Claude asks you to approve each `git add`, `git commit`, `git push` and `gh pr create` on purpose: read what it will run, then say yes.
 
@@ -105,8 +103,8 @@ and propose two fixes with their trade-offs.
 ```
 Issue #<n>. Build the <screen name> page in frontend/src/pages/. It calls
 <METHOD /path> as described in docs/api-contract.md. All visible text comes
-from frontend/src/locales/az.json. That file belongs to asif-hajizada: ask her with /ask-team
-before adding keys, or ask asif-hajizada for the wording with /ask-team.
+from frontend/src/locales/az.json. That file belongs to asif-hajizada: ask her in a comment on the
+issue before adding keys, or ask her there for the wording.
 Show loading, empty and error states.
 ```
 
@@ -176,8 +174,8 @@ model works, results, team. Five to eight slides. Ask me what to cut.
 ### Integration (Docker, CI)
 
 ```
-docker-compose.yml is shared, so first add a Notion Questions row
-(Kind FYI, To everyone) saying I am editing it and why. Then write it
+docker-compose.yml is shared, so first comment on the issue, tagging
+everyone it affects, saying I am editing it and why. Then write it
 with services api, frontend, db (PostgreSQL) and
 ml. Each service reads its settings from .env; add the names with empty
 values to .env.example. Ask me about the ports.
@@ -206,7 +204,7 @@ Add answer generation on top of the search. Rules: answer only from the
 returned passages, cite the source after each claim, and when the passages
 do not contain the answer, reply with a fixed Azerbaijani refusal text.
 The text goes in az.json, which asif-hajizada owns: ask her for the
-wording with /ask-team.
+wording in a comment on the issue.
 ```
 
 ```
@@ -308,6 +306,6 @@ Claude Pro has usage limits that reset over time. These habits help you stay wit
 - Stop wrong work early with `Esc`.
 - Use `/btw` for a quick side question. It does not add to the chat history.
 - Use `/compact` with a focus only when you must keep a long thread, for example `/compact keep the upload route changes and the test command`.
-- Do not poll GitHub or Notion or use `/loop`. Updates arrive with your next prompt.
+- Do not poll GitHub or use `/loop`. Run `/updates` when you want the news.
 - Run `/usage` to see what is using your limit.
-- If you run out, keep working by hand and add a Notion Activity log row (Kind `note`) so the team knows.
+- If you run out, keep working by hand and leave a comment on your issue so the team knows.

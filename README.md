@@ -64,7 +64,7 @@ Demo accounts on first run: `admin` / `admin`, clerk `umumi` / `umumi123`. The s
 | `frontend/` | Next.js app: inbox, review queue, upload, document view, admin, student form, LMS prototype with the chat widget ([README](frontend/README.md)) |
 | `data/` | Scripts that build the training cases from the organizers' archives, and the frozen split. The data itself is not in git. |
 | `docs/` | Hackathon rules, measured results (`metrics/`) and the team's working notes (`team/`) |
-| `tools/` | Team helpers: Notion activity sync and the lead's integration script |
+| `tools/` | The lead's integration script |
 | `taxonomy.yaml` | The 7 department codes with their descriptions |
 
 ## For the team
@@ -72,9 +72,9 @@ Demo accounts on first run: `admin` / `admin`, clerk `umumi` / `umumi123`. The s
 | File | For |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | Read by every Claude session: roles, staying up to date, git and code rules |
-| [docs/team/WORKFLOW.md](docs/team/WORKFLOW.md) | How we work day to day: branches, issues, Notion, PRs |
-| [docs/team/TEAM_SETUP.md](docs/team/TEAM_SETUP.md) | First-time setup: clone, `gh`, Notion, Claude |
+| [docs/team/WORKFLOW.md](docs/team/WORKFLOW.md) | How we work day to day: branches, issues, PRs |
+| [docs/team/TEAM_SETUP.md](docs/team/TEAM_SETUP.md) | First-time setup: clone, `gh`, Claude |
 | [docs/team/PROMPTING.md](docs/team/PROMPTING.md) | How to prompt Claude Code well, with ready prompts per role |
 | [docs/team/REVIEWING.md](docs/team/REVIEWING.md) | Lead: review and merge |
 
-`main` is protected: only the lead merges into it. There is one long-lived branch per area (`front`, `back`, `ml`, `design`, `infra`); work in the matching branch and open a pull request into `main`. Tasks are GitHub issues with an `owner:<role>` label; questions and decisions live in Notion.
+`main` is protected: only the lead merges into it. There is one long-lived branch per area (`front`, `back`, `ml`, `design`, `infra`); work in the matching branch and open a pull request into `main`. Tasks are GitHub issues with an `owner:<role>` label; questions and decisions live in the comments of GitHub issues.

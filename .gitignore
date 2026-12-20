@@ -1,5 +1,4 @@
-.team-updates-seen
-.team-notion.json
+.team-*.json
 .claude/settings.local.json
 .claude/worktrees/
 .env

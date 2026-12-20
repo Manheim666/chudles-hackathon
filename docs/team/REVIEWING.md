@@ -91,17 +91,6 @@ git push
 - [ ] `integrate.sh` shows the branch as `merged`; tests and Docker fine
 - [ ] CI green (once `.github/workflows/` exists)
 - [ ] Issue number in the title, `Closes #N` in the body, issue labelled `status:review`
-- [ ] Contract change has a Notion Questions row (Kind `contract change`), the Notion API contract page and `docs/api-contract.md` are updated
+- [ ] Contract change was announced in a comment on its issue and `docs/api-contract.md` is updated
 - [ ] No secrets, `.env`, Claude login files, models, uploads
 - [ ] The author can explain the code (ask one question if unsure)
-
-## Keep GitHub and Notion matching
-
-Every GitHub event should also be a row in the Notion Activity log. If a teammate reports a `MISMATCH` line, or once an hour:
-
-```bash
-python3 tools/team/updates.py --check
-python3 tools/team/updates.py --fix
-```
-
-`--check` lists GitHub events of the last hour that Notion is missing. `--fix` copies them in. If many are missing, open the Actions tab: the "Log activity to Notion" run is probably failing, most often because the `NOTION_TOKEN` secret is missing or the integration lost access to the HQ page.
