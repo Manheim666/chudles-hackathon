@@ -33,7 +33,7 @@ export default function LoginPage() {
       <header className="st-top">
         <span className="st-badge"><LogoMark size={36} /></span>
         <div>
-          <b>Sənəd Yönləndir</b>
+          <b>sendr.</b>
           <span>Bakı Dövlət Universiteti</span>
         </div>
       </header>

@@ -9,7 +9,7 @@ const display = Onest({ variable: "--font-display", subsets: ["latin", "latin-ex
 const serif = PT_Serif({ variable: "--font-serif", subsets: ["latin", "latin-ext"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {
-  title: "Sənəd Yönləndir",
+  title: "sendr.",
   description: "Daxil olan sənədlərin AI ilə yönləndirilməsi",
 };
 
