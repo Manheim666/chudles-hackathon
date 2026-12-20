@@ -109,29 +109,38 @@ async def _intake(db: Session, *, source: str, filename: str | None = None, data
     return doc
 
 
-@router.post("/fetch-email", dependencies=staff)
-async def fetch_email(db: Session = Depends(get_db)):
-    """Turn every unread message in the mailbox into documents, then mark those messages read."""
+_mail_lock = asyncio.Lock()
+
+
+async def import_unread_mail(db: Session) -> dict:
+    """Turn every unread message in the mailbox into documents, then mark those messages read.
+    The lock keeps the button and the background check from importing the same message twice."""
     if not mail.configured():
         raise HTTPException(400, "E-poçt qoşulmayıb: backend/.env faylında IMAP ayarlarını doldurun")
-    try:
-        messages = await asyncio.to_thread(mail.fetch_unseen)
-    except (imaplib.IMAP4.error, OSError) as e:
-        raise HTTPException(502, f"Poçt qutusuna qoşulmaq alınmadı: {e}")
-    ids, skipped = [], 0
-    for _, raw in messages:
-        subject, header, parts = mail.split_message(raw, ALLOWED - {".eml"})
-        skipped += not parts
-        for p in parts:
-            doc = await _intake(db, source="email", filename=p.filename, data=p.data, text=p.text,
-                                title=(subject or None) if p.text else None, note=header)
-            ids.append(doc.id)
-    try:
-        await asyncio.to_thread(mail.mark_seen, [uid for uid, _ in messages])
-    except (imaplib.IMAP4.error, OSError) as e:
-        # shortcut: documents are already created, so these messages will be fetched again next time; add Message-ID dedup if this happens in practice
-        raise HTTPException(502, f"Sənədlər əlavə olundu, amma məktublar oxunmuş işarələnmədi: {e}")
+    async with _mail_lock:
+        try:
+            messages = await asyncio.to_thread(mail.fetch_unseen)
+        except (imaplib.IMAP4.error, OSError) as e:
+            raise HTTPException(502, f"Poçt qutusuna qoşulmaq alınmadı: {e}")
+        ids, skipped = [], 0
+        for _, raw in messages:
+            subject, header, parts = mail.split_message(raw, ALLOWED - {".eml"})
+            skipped += not parts
+            for p in parts:
+                doc = await _intake(db, source="email", filename=p.filename, data=p.data, text=p.text,
+                                    title=(subject or None) if p.text else None, note=header)
+                ids.append(doc.id)
+        try:
+            await asyncio.to_thread(mail.mark_seen, [uid for uid, _ in messages])
+        except (imaplib.IMAP4.error, OSError) as e:
+            # shortcut: documents are already created, so these messages will be fetched again next time; add Message-ID dedup if this happens in practice
+            raise HTTPException(502, f"Sənədlər əlavə olundu, amma məktublar oxunmuş işarələnmədi: {e}")
     return {"messages": len(messages), "documents": len(ids), "skipped": skipped}
+
+
+@router.post("/fetch-email", dependencies=staff)
+async def fetch_email(db: Session = Depends(get_db)):
+    return await import_unread_mail(db)
 
 
 @router.get("", dependencies=staff)

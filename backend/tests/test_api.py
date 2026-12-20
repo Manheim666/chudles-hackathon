@@ -309,6 +309,33 @@ def test_fetch_email_not_configured(c: TestClient):
     print("ok  fetch e-mail: clear 400 when IMAP is not set up")
 
 
+def test_mail_is_checked_without_the_button(c: TestClient):
+    from email.message import EmailMessage
+
+    from app import mail
+    from app.main import check_mail_once
+
+    letter = EmailMessage()
+    letter["Subject"] = "Avtomatik poçt yoxlaması"
+    letter["From"] = "Leyla <leyla@example.com>"
+    letter.set_content("Hörmətli dekan, yataqxanada yer istəyirəm.")
+    inbox = [(b"7", letter.as_bytes())]
+    seen = []
+    saved = mail.configured, mail.fetch_unseen, mail.mark_seen
+    mail.configured, mail.fetch_unseen = (lambda: True), (lambda: list(inbox))
+    mail.mark_seen = lambda uids: (seen.extend(uids), inbox.clear())
+    try:
+        c.portal.call(check_mail_once)
+        c.portal.call(check_mail_once)
+    finally:
+        mail.configured, mail.fetch_unseen, mail.mark_seen = saved
+    with SessionLocal() as db:
+        docs = db.scalars(select(Document).where(Document.title == "Avtomatik poçt yoxlaması")).all()
+    assert len(docs) == 1 and docs[0].source == "email", docs
+    assert seen == [b"7"], seen
+    print("ok  mail: checked in the background, each message imported once")
+
+
 def test_websocket_announces_upload(c: TestClient):
     with c.websocket_connect(f"/ws?token={TOKEN[0]}") as ws:
         doc_id = c.post("/documents", data={"text": "Canlı yenilənmə yoxlaması"}).json()["id"]

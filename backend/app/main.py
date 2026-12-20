@@ -6,6 +6,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
+from . import mail
 from .ai import pipeline
 from .config import settings
 from .db import SessionLocal
@@ -16,6 +17,27 @@ from .seed import seed
 from .ws import hub
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("mail")
+
+
+async def check_mail_once():
+    if not mail.configured():
+        return
+    db = SessionLocal()
+    try:
+        got = await documents.import_unread_mail(db)
+        if got["documents"]:
+            log.info("mail: %d new documents from %d messages", got["documents"], got["messages"])
+    except Exception as e:
+        log.warning("mail check failed: %s", getattr(e, "detail", e))
+    finally:
+        db.close()
+
+
+async def poll_mail():
+    while True:
+        await asyncio.sleep(settings.mail_poll_seconds)
+        await check_mail_once()
 
 
 @asynccontextmanager
@@ -29,9 +51,12 @@ async def lifespan(app: FastAPI):
             pipeline.enqueue(doc_id)
     finally:
         db.close()
-    task = asyncio.create_task(pipeline.worker())
+    tasks = [asyncio.create_task(pipeline.worker())]
+    if settings.mail_poll_seconds > 0:
+        tasks.append(asyncio.create_task(poll_mail()))
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 app = FastAPI(title="Sənəd Yönləndir API", lifespan=lifespan)
