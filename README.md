@@ -74,9 +74,9 @@ The pitch slides, the demo video, the technical write-up (Azerbaijani) and the l
 
 | Who | Part |
 |---|---|
-| Asif Həbilov ([@Manheim666](https://github.com/Manheim666)) | Lead, AI/ML, data, evaluation |
-| Ayhan Ağayev ([@AyhanAghayev](https://github.com/AyhanAghayev)) | Backend: API, database, statuses, deadlines |
+| Asif Həbilov ([@Manheim666](https://github.com/Manheim666)) | PM, AI/ML, data, evaluation |
+| Ayhan Ağayev ([@AyhanAghayev](https://github.com/AyhanAghayev)) | Backend: API, database; presentation |
 | Yunis Sadiq ([@YunisSadig](https://github.com/YunisSadig)) | Frontend, integration, CI |
-| Asif Hacızadə ([@hajizadaaa](https://github.com/hajizadaaa)) | Design, UI text, demo video and slides |
+| Asif Hacızadə ([@hajizadaaa](https://github.com/hajizadaaa)) | Design, frontend, visuals, demo video |
 
 Each person's work is in the merged pull requests and the commit history of `main`.
